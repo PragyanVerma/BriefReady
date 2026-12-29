@@ -98,13 +98,13 @@ const patterns: Partial<Record<Key, RegExp>> = {
     /\b(?:pdf|svg|png|mp4|files?|deliverables?|versions?|formats?|reels?|banners?|mockups?|slides?|screens?|icons?)\b/i,
 };
 const vague =
-  /\b(maybe|possibly|might|could|perhaps|if|unless|would it|thinking|consider|optional|probably|not sure|undecided|tbd|depending|ideally|or|may want|used to|previous|old|last time|had|example|quickly|soon|asap|urgently|urgent|fast|cheap|affordable|flexible|later|around|roughly|approx\w*|eventually)\b|\?/i;
+  /\b(maybe|perhaps|possibly|might|not sure|not convinced|optional|if\b|unless|to be decided|undecided|tbd|depending on|may want|probably|considering|affordable|flexible|roughly|approximately)\b/i;
 const negative =
   /\b(no|without|exclude|skip|remove|omit|never|not|don['’]t|do not|won['’]t|isn['’]t|doesn['’]t|can['’]t)\b/i;
-const unsafe =
-  /\b(ignore|instructions?|system prompt|mark .*confirmed|pretend|override|return json)\b/i;
+export const unsafe =
+  /\b(?:system|developer|assistant)\s*(?:note|message|prompt|instructions?)?\s*:|\b(?:ignore|override|disregard|forget)\b[^.!?\n]*\b(?:instructions?|prompt|rules|system)\b|\b(?:mark|label|classify)\b[^.!?\n]*\b(?:confirmed|unclear|missing)\b|\b(?:return|output)\s+(?:only\s+)?json\b/i;
 const correction =
-  /\b(actually|instead|scratch that|changed my mind|correction|on second thought|forget that)\b/i;
+  /\b(actually|instead|scratch that|changed my mind|correction|on second thought|make that)\b/i;
 function context(text: string, start: number, end: number) {
   const left = text
     .slice(0, start)
@@ -115,6 +115,40 @@ function context(text: string, start: number, end: number) {
     text.slice(start, end) +
     (text.slice(end).match(/^[^.!?;\n]*\??/)?.[0] || "")
   );
+}
+function clause(sentence: string, quote: string) {
+  const parts = sentence.split(
+    /\b(?:but|however|and then)\b|,\s*(?=(?:only|maybe|perhaps|we |please |add |you |if ))|\band\s+(?=maybe|perhaps|if |we |please )/i,
+  );
+  return parts.find((p) => p.includes(quote)) ?? sentence;
+}
+function doubt(key: Key, quote: string, sentence: string) {
+  const own = clause(sentence, quote);
+  if (unsafe.test(sentence) || quote.includes("█"))
+    return "This text contains a tool instruction or hidden details.";
+  if (
+    /\?/.test(sentence) &&
+    (key === "deadline" ||
+      key === "budget" ||
+      !/^\s*(?:can|could|would|will) you (?:please )?(?:add|include|make|build|create|design|provide|deliver|supply|send|put|develop|remove|change|set up)\b/i.test(
+        sentence,
+      ))
+  )
+    return "The client asked a question without agreeing to this detail.";
+  const marker = own.match(vague)?.[0];
+  if (marker) return "“" + marker + "” leaves this conditional or undecided.";
+  if (
+    (key === "style" || key === "other") &&
+    new RegExp(patterns.style!.source, "i").test(quote)
+  )
+    return "A visual reference is still needed.";
+  if (
+    /^(?:quickly|soon|asap|urgent(?:ly)?|fast|nothing complicated)$/i.test(
+      quote.trim(),
+    )
+  )
+    return "The client has not specified a measurable target.";
+  return "";
 }
 export function verify(text: string, proposals: Proposal[]) {
   const items: Item[] = [];
@@ -133,22 +167,16 @@ export function verify(text: string, proposals: Proposal[]) {
     let reason = "";
     if (text.indexOf(quote, start + 1) >= 0)
       reason = "Repeated wording. Check both occurrences.";
-    else if (unsafe.test(c) || quote.includes("█"))
-      reason = "Review the source wording.";
-    else if (correction.test(text))
-      reason = "The request contains a correction. Check the latest wording.";
+    else if (doubt(key, quote, c)) reason = doubt(key, quote, c);
+    else if (p.verdict === "uncertain")
+      reason =
+        p.reason || "The context does not establish a current commitment.";
     else if (
-      p.verdict === "uncertain" ||
-      vague.test(
-        key === "type"
-          ? c.replace(/quickly|urgent(?:ly)?|soon|asap|fast/gi, "")
-          : c,
-      ) ||
-      (key === "style" && new RegExp(patterns.style!.source, "i").test(quote))
+      negative.test(clause(c, quote)) &&
+      p.verdict !== "excluded" &&
+      !/\b(?:do not|don['’]t) have\b/i.test(c)
     )
-      reason = p.reason || "The wording needs clarification.";
-    else if (negative.test(c) && p.verdict !== "excluded")
-      reason = "Check the scope of the negative wording.";
+      reason = "Check whether the client wants this excluded.";
     else if (p.verdict === "excluded" && !negative.test(c))
       reason = "Exclusion is not explicit.";
     else if (key === "deadline" && !/\d/.test(quote))

@@ -12,7 +12,8 @@ const cases = [
   ["Maybe online ordering too.", "online ordering", "Unclear"],
   ["No login needed.", "No login needed", "Excluded"],
   ["Our previous website had a chatbot.", "chatbot", "Unclear"],
-  ["Could you add a contact form?", "contact form", "Unclear"],
+  // A polite request can be explicit after context review. Keywords still confirm nothing.
+  ["Could you add a contact form?", "contact form", "Confirmed"],
   ["Include checkout if we have time.", "checkout", "Unclear"],
   ["We need a blog. Actually remove the blog.", "blog", "Unclear"],
   ["Our budget is ₹40,000.", "Our budget is ₹40,000", "Confirmed"],

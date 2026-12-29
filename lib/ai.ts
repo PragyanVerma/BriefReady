@@ -38,7 +38,7 @@ export async function analyze(text: string, template: Template) {
   try {
     const { checks } = check.parse(
       await ask(
-        'Audit each quote against full context and its key. Return one check per id. explicit only for firm current facts entailed by quote and correctly categorized. excluded for clear negative scope. uncertain for vague, questions, conditional, contradicted or ambiguous evidence. irrelevant for history, superseded or unrelated text. partial true if the quoted fact itself is incomplete. A single requested page can itself be explicit. Give a short reason without personal data. Output {"checks":[{"id":0,"verdict":"explicit","partial":false,"reason":""}]}',
+        'Audit each quote against full context and its key. Return one check per id. explicit only for firm current facts entailed by quote and correctly categorized. excluded for clear negative scope. Treat polite requests as explicit when supported. Mark service inquiries irrelevant. Dates or prices inside questions, conditions, contradictions and ambiguous evidence are uncertain. Preserve alternative formats together. irrelevant for history, superseded or unrelated text. partial true if the quoted fact itself is incomplete. A single requested page can itself be explicit. Give a short reason without personal data. Output {"checks":[{"id":0,"verdict":"explicit","partial":false,"reason":""}]}',
         { text, items: valid },
       ),
     );
