@@ -1,0 +1,11 @@
+.next/
+node_modules/
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel/
+next-env.d.ts
+coverage/
+
+BriefReady.html
+results-*.json
