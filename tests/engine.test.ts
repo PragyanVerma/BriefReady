@@ -49,6 +49,8 @@ it("has 7 and 10 distinct decisions", () => {
   expect(summarize("", detect("website"), []).open).toHaveLength(10);
 });
 function mock(...calls: unknown[]) {
+  vi.stubEnv("AI_PROVIDER", "anthropic");
+  vi.stubEnv("ANTHROPIC_API_KEY", "fake");
   const fetch = vi.fn(async () =>
     Response.json({ content: [{ text: JSON.stringify(calls.shift()) }] }),
   );

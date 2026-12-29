@@ -23,17 +23,23 @@ npm run dev
 
 Open http://127.0.0.1:3000 and try Bakery website. No account is needed. Select sensitive words and use Redact selection. Undo all redactions to resume editing. Choose Website or General to override auto-detection. In the review, select a finding to highlight its quote, inspect remaining text and choose Edit brief. Edit either document and copy or download before refreshing. All edits are temporary.
 
-## Enable Claude privately
+## Configure one provider
 
-Copy .env.example to .env.local in this folder. Set ANTHROPIC_API_KEY to a valid key from your team's funded Anthropic account and restart Next. ANTHROPIC_MODEL defaults to claude-haiku-4-5 and can be changed. Do not paste secrets into chats, screenshots, source files or NEXT_PUBLIC variables. Model availability and charges depend on the account. Each analysis normally uses two paid calls.
+Copy .env.example to .env.local and restart Next after editing. In Vercel use the project's server-side environment variables and redeploy the reviewed code. Never paste keys into chat, commit them, or use a NEXT_PUBLIC prefix.
 
-In local mode all analysis runs in the browser. In AI mode the masked copy goes to a Next.js server route and Anthropic. Only selected characters are masked. Masking preserves UTF-16 length so offsets still line up. The app does not write requests to a database. Hosting and AI provider policies apply. Use synthetic examples for judging. On AI failure retry or explicitly choose local rules.
+- Adaption — set AI_PROVIDER=adaption, ADAPTION_API_KEY and ADAPTION_MODEL. The example uses qwen3.5-397b from the [quickstart](https://docs.adaptionlabs.ai/inference-stacks/quickstart/). Verify [model access and rates](https://docs.adaptionlabs.ai/inference-stacks/models/) for the account first. This is a starting configuration, not a benchmark winner. The adapter calls the Responses API with no tools, response storage, agentic memory or self-improvement requested. Provider policies still apply.
+- Anthropic — set AI_PROVIDER=anthropic, ANTHROPIC_API_KEY and optionally ANTHROPIC_MODEL. Omitting AI_PROVIDER preserves the existing Anthropic default.
+- Browser only — set AI_PROVIDER=local. An unavailable configuration also starts in local mode. A failed network call never switches to a different provider.
+
+Confirm a sponsor balance and spending limits before testing. Use synthetic input such as “Build a website. No login. Maybe add checkout. Launch soon.” Verify the provider label, an explicit website request, excluded login, tentative checkout and an unresolved deadline. Check account usage before running more examples. Each analysis normally uses two calls, with at most one retry per call for transient gateway errors outside benchmarks. Do not publish a funded endpoint without controlling usage. The built-in per-instance limit is not a spending cap.
+
+In local mode all analysis runs in the browser. In AI mode the masked copy goes to a Next.js server route and the selected provider. Only selected characters are masked. Masking preserves UTF-16 length so offsets still line up. The app does not write requests to a database. Hosting and AI provider policies apply. Use synthetic examples for judging. On AI failure retry or explicitly choose local rules.
 
 ## Architecture
 
 - app/studio.tsx handles input, redaction, highlighting and the editable export. app/style.css contains the responsive layout.
 - app/api/analyze/route.ts checks JSON, request size, origin hints and a best-effort per-IP rate limit. The API key stays on the server.
-- lib/ai.ts calls Claude for candidate quotes and again for context. Zod checks response structure. Invalid references are discarded. An absent or duplicate verdict is uncertain.
+- lib/ai.ts calls the configured model through lib/provider.ts for candidate quotes and again for context. Zod checks response structure. Invalid references are discarded. An absent or duplicate verdict is uncertain.
 - lib/engine.ts verifies exact substrings, builds the decision queue and drafts the brief. Original quotes are the basis of the output. A page can be explicit while the complete page list is open. Exclusions never enter the delivery list.
 - The browser fallback uses English patterns, not a language model. It can miss context, dates, scope, other languages or conflicting instructions. Local confirmations are provisional. Repeated quotes use the first occurrence and are flagged. Corrections conservatively flag the request. Unused words may include sentence fragments. Always review the brief. Edits do not retroactively update evidence or questions.
 
@@ -52,13 +58,13 @@ After a production build, npm run offline generates BriefReady.html with embedde
 
 ## Optional evaluation
 
-tests/evaluation.test.ts contains 12 synthetic development messages and eight reserved examples. Review the labels independently before freezing the benchmark. Set EVALUATE=development and ANTHROPIC_API_KEY in the test process environment and run npm test only when ready for up to 48 paid model calls. The script compares a simple prompt, a prompt requiring evidence and the two-pass system. It writes results-development.json and prints field-level precision and recall. These metrics count a firm exclusion as a resolved fact. They do not measure full semantic correctness. The heldOut split is for a final run after tuning. Do not claim performance targets as results. Measure cost separately from provider usage.
+tests/evaluation.test.ts contains 12 synthetic development messages and eight reserved examples. Review the labels independently before freezing the benchmark. Set EVALUATE=development, AI_PROVIDER and the matching key and model in the test process environment and run npm test only when ready for up to 48 paid model calls. The script compares a simple prompt, a prompt requiring evidence and the two-pass system. It writes results-development.json and prints field-level precision and recall. These metrics count a firm exclusion as a resolved fact. They do not measure full semantic correctness. The existing heldOut samples are public fixtures and cannot support an unseen-test claim. Have independent reviewers prepare a fresh private split outside the public repo for the final evaluation. Do not claim performance targets as results. Measure cost separately from provider usage.
 
 ## Release checklist
 
 1. Each teammate should review and commit their own work. Publish only this project folder to a public GitHub repository. Do not include any local secrets or private client data.
 2. Import the repository into Vercel as Next.js. Keep the root at the folder containing package.json. Configure server environment variables in Project Settings, then deploy. Verify the function can run for 60 seconds. Set provider spending limits and use a shared rate limiter before wide public use. The included in-memory guard is per instance and resets on cold starts.
-3. In a private window, test the public production URL without logging in. Verify a custom request, an ambiguous feature, a negative instruction, highlighted evidence, redaction and copied edits. Check the site explicitly reports Claude + rules if you intend to submit AI mode. Test the public repository and PDF links too.
+3. In a private window, test the public production URL without logging in. Verify a custom request, an ambiguous feature, a negative instruction, highlighted evidence, redaction and copied edits. Check the site explicitly reports the intended provider plus rules if you intend to submit AI mode. Test the public repository and PDF links too.
 4. Update the report with verified deployment details and any measured results. Share the PDF as a viewer link. Only the leader submits.
 
 ## Round 3
