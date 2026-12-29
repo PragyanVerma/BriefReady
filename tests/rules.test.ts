@@ -81,3 +81,32 @@ it("keeps anchors, prices and honorifics intact", () => {
     local(text, "Website").find((r) => r.key === "budget")?.quote,
   ).toContain("Dr. Ali has Rs. 34,500.50");
 });
+it.each([
+  [
+    "Our old site had a blog. Please add a blog.",
+    "Please add a blog.",
+    "a blog",
+  ],
+  ["The last app had search. Include search.", "Include search.", "search"],
+])(
+  "anchors repeated text to the requested sentence",
+  (text, sentence, quote) => {
+    expect(
+      verify(text, [
+        { key: "features", quote, sentence, verdict: "explicit" },
+      ])[0],
+    ).toMatchObject({
+      start: text.lastIndexOf(quote),
+      end: text.length - 1,
+      status: "Confirmed",
+    });
+  },
+);
+it("flags ambiguous repeats inside a sentence", () => {
+  const text = "Add search and search.";
+  expect(
+    verify(text, [
+      { key: "features", quote: "search", sentence: text, verdict: "explicit" },
+    ])[0].status,
+  ).toBe("Unclear");
+});

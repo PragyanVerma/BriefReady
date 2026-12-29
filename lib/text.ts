@@ -70,3 +70,17 @@ export function budgetReason(q: string) {
     ? ""
     : "Which currency applies to this amount?";
 }
+
+// A sentence is evidence only when it occurs verbatim and uniquely identifies the quote.
+export function locate(text: string, quote: string, sentence?: string) {
+  const first = text.indexOf(quote);
+  const scopes = sentences(text).filter(
+    (s) => s.body.includes(quote) && (!sentence || s.body === sentence),
+  );
+  if (scopes.length === 1) {
+    const { start, body } = scopes[0];
+    const at = body.indexOf(quote);
+    return { start: start + at, ambiguous: body.indexOf(quote, at + 1) >= 0 };
+  }
+  return { start: first, ambiguous: true };
+}

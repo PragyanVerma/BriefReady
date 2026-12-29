@@ -1,4 +1,4 @@
-import { sentences, budgetReason, dateReason } from "./text";
+import { locate, sentences, budgetReason, dateReason } from "./text";
 export const fields = {
   type: ["Project type", "What would you like us to create?"],
   pages: ["Page list", "Which pages should the finished website include?"],
@@ -41,6 +41,7 @@ export type Item = {
   reason: string;
 };
 export type Proposal = {
+  sentence?: string;
   key: Key;
   quote: string;
   verdict: "explicit" | "excluded" | "uncertain" | "irrelevant";
@@ -150,7 +151,7 @@ export function verify(text: string, proposals: Proposal[]) {
   const items: Item[] = [];
   for (const p of proposals) {
     const { quote, key } = p,
-      start = text.indexOf(quote),
+      { start, ambiguous } = locate(text, quote, p.sentence),
       end = start + quote.length;
     if (
       !quote.trim() ||
@@ -161,8 +162,9 @@ export function verify(text: string, proposals: Proposal[]) {
       continue;
     const c = context(text, start, end);
     let reason = "";
-    if (text.indexOf(quote, start + 1) >= 0)
-      reason = "Repeated wording. Check both occurrences.";
+    if (ambiguous)
+      reason =
+        "The exact occurrence could not be verified. Check the source sentence.";
     else if (doubt(key, quote, c)) reason = doubt(key, quote, c);
     else if (p.verdict === "uncertain")
       reason =
