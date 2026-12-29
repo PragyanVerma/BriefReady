@@ -1,0 +1,122 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
+  args: ["--no-sandbox"],
+});
+try {
+  for (const width of [1280, 375]) {
+    const page = await browser.newPage({ viewport: { width, height: 860 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.setDefaultTimeout(5000);
+    await page.goto(process.env.APP_URL || "http://127.0.0.1:3000");
+    await page.waitForTimeout(650);
+    const btn = (name) => page.getByRole("button", { name }).first().click();
+    async function shot(n) {
+      await page.waitForTimeout(160);
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (process.env.SHOTS)
+        await page.screenshot({
+          path: process.env.SHOTS + "/" + width + "-" + n + ".png",
+          fullPage: true,
+        });
+    }
+    await shot(0);
+    await btn("Bakery website");
+    if (process.env.CHECK_AI === "1")
+      await page.route("**/api/analyze", (r) => {
+        const start = r.request().postDataJSON().text.indexOf("contact form");
+        return r.fulfill({
+          status: 200,
+          json: {
+            items: [
+              {
+                key: "features",
+                start,
+                end: start + 12,
+                quote: "contact form",
+                reason: "",
+                status: "Confirmed",
+              },
+            ],
+          },
+        });
+      });
+    await btn("Analyse request");
+    await page.getByText("Original request").waitFor();
+    await shot(1);
+    await btn(/contact form/i);
+    assert.equal(await page.locator("mark").textContent(), "contact form");
+    await btn("Edit brief");
+    const editor = page.getByLabel("Editable brief");
+    assert((await editor.inputValue()).includes("☐ contact form"));
+    await page.getByRole("checkbox", { name: "contact form" }).check();
+    assert((await editor.inputValue()).includes("☑ contact form"));
+    await editor.fill("Revised brief");
+    await page.emulateMedia({ media: "print" });
+    assert(await page.locator(".printout").isVisible());
+    assert(!(await page.locator("main").isVisible()));
+    assert(
+      (await page.locator(".printout").innerText()).includes("Revised brief"),
+    );
+    await page.emulateMedia({ media: "screen" });
+    if (!process.env.APP_URL?.startsWith("file:")) {
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await btn("Copy all");
+      assert(
+        (await page.evaluate(() => navigator.clipboard.readText())).startsWith(
+          "Revised brief",
+        ),
+      );
+    }
+    await shot(2);
+    const d = page.waitForEvent("download");
+    await btn("Save .txt");
+    assert.equal((await d).suggestedFilename(), "Project-brief.txt");
+    await btn("Review evidence");
+    await btn("Edit brief");
+    assert.equal(await editor.inputValue(), "Revised brief");
+    await btn("Review evidence");
+    await btn("Edit request");
+    const input = page.locator("#message");
+    await input.fill("Private email. Build a website.");
+    await input.focus();
+    await input.press("Home");
+    await page.keyboard.down("Shift");
+    for (let i = 0; i < 7; i++) await input.press("ArrowRight");
+    await page.keyboard.up("Shift");
+    await btn("Redact selection");
+    assert((await input.inputValue()).startsWith("███████"));
+    await btn("Undo");
+    assert((await input.inputValue()).startsWith("Private"));
+    if (process.env.CHECK_AI === "1") {
+      await page.reload();
+      await page.waitForTimeout(500);
+      await input.fill("Secret. A website.");
+      await input.press("Home");
+      for (let i = 0; i < 6; i++) await input.press("Shift+ArrowRight");
+      await btn("Redact selection");
+      let request;
+      await page.route("**/api/analyze", (r) => {
+        request = r.request().postDataJSON();
+        return r.fulfill({ status: 502, json: { error: "failed" } });
+      });
+      await btn("Analyse request");
+      await page.getByText("Use local rules").waitFor();
+      assert.equal(request.text, "██████. A website.");
+      await btn("Use local rules");
+      await page.getByText("Original request").waitFor();
+    }
+    assert.deepEqual(errors, []);
+    console.log("Passed at " + width + "px");
+  }
+} finally {
+  await browser.close();
+}

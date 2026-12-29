@@ -1,0 +1,353 @@
+export const fields = {
+  type: ["Project type", "What would you like us to create?"],
+  pages: ["Page list", "Which pages should the finished website include?"],
+  deliverables: [
+    "Deliverables",
+    "What exactly should we deliver, and in which formats?",
+  ],
+  deadline: ["Deadline", "What exact date should everything be ready by?"],
+  approval: ["Approval", "Who will sign off, and what will count as finished?"],
+  features: ["Functionality", "Which features are essential for launch?"],
+  budget: ["Budget", "What budget range should we work within?"],
+  text: [
+    "Written content",
+    "Who will supply the final copy and prices, and when?",
+  ],
+  images: ["Images", "Who will provide the images and usage rights?"],
+  responsibilities: [
+    "Responsibilities",
+    "Which materials will you supply and what should we create?",
+  ],
+  audience: [
+    "Audience & purpose",
+    "Who is this for and what should they be able to do?",
+  ],
+  hosting: ["Domain & hosting", "Who will arrange the domain and hosting?"],
+  style: [
+    "Style",
+    "Could you share a visual reference and what you like about it?",
+  ],
+  other: ["Other requirements", "What other constraints should we plan for?"],
+};
+export type Key = keyof typeof fields;
+export type Template = "Website" | "General";
+export type Item = {
+  key: Key;
+  quote: string;
+  start: number;
+  end: number;
+  status: "Confirmed" | "Unclear" | "Excluded";
+  reason: string;
+};
+export type Proposal = {
+  key: Key;
+  quote: string;
+  verdict: "explicit" | "excluded" | "uncertain" | "irrelevant";
+  reason?: string;
+  partial?: boolean;
+};
+export const templates: Record<Template, Key[]> = {
+  Website: [
+    "type",
+    "pages",
+    "deadline",
+    "approval",
+    "features",
+    "budget",
+    "text",
+    "images",
+    "audience",
+    "hosting",
+  ],
+  General: [
+    "type",
+    "deliverables",
+    "deadline",
+    "approval",
+    "budget",
+    "responsibilities",
+    "audience",
+  ],
+};
+export const detect = (s: string): Template =>
+  /\b(website|web site|site|webpage|landing page|web design|web pages?)s?\b/i.test(
+    s,
+  )
+    ? "Website"
+    : "General";
+const patterns: Partial<Record<Key, RegExp>> = {
+  type: /\b(?:web ?site|site|landing page|web ?app|mobile app|app|logo|video|poster|brand identity|brochure|pitch deck|illustration|newsletter|flyer|podcast|dashboard|animation|campaign|presentation|design system|photo shoot)s?\b/i,
+  features:
+    /\b(?:contact forms?|payments?|checkout|online order(?:ing|s)?|order online|log[ -]?in|sign[ -]?(?:in|up)|booking|chatbot|search|cart|analytics|newsletter|blog|gallery|e-?commerce|shop|registration|gateway|integrations?|api|dashboard|dark mode|responsive|seo|cms|user accounts?)\b/gi,
+  pages:
+    /\b(?:(?:[\w-]+)[ -]pages?|homepage|home page|about us|faq|portfolio section)\b/gi,
+  deadline:
+    /\b(?:quickly|urgent(?:ly)?|soon|asap|immediately|fast|deadline|before|launch date|next (?:week|month)|(?:in |within )?\d+ (?:days?|weeks?|months?)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:\d{1,2}(?:st|nd|rd|th)? )?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+\d+)?|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\b/i,
+  budget: /[₹$€£]\s*\d[\d,.]*k?|\b(?:budget|inr|usd|rupees|rs\.?\s*\d|\d+k\b)/i,
+  style:
+    /\b(?:modern|clean|minimal(?:ist)?|sleek|premium|professional|beautiful|simple|cool|elegant|bold|luxurious|eye-catching|colourful|stylish|trendy|creative)\b/gi,
+  approval: /\b(?:sign[ -]?off|approv\w*|acceptance criteria|revisions?)\b/i,
+  audience:
+    /\b(?:target(?:ing)?|audience|aimed at|designed for|goal is|purpose|customers|visitors)\b/i,
+  hosting: /\b(?:hosting|domain|host it|deploy\w*)\b/i,
+  text: /\b(?:copy|text|content|writing|prices|wording)\b/i,
+  images: /\b(?:photos?|photographs?|images?|pictures?|assets?|footage)\b/i,
+  responsibilities:
+    /\b(?:supply|send|provid\w+|share|responsible|hand over)\b/i,
+  deliverables:
+    /\b(?:pdf|svg|png|mp4|files?|deliverables?|versions?|formats?|reels?|banners?|mockups?|slides?|screens?|icons?)\b/i,
+};
+const vague =
+  /\b(maybe|possibly|might|could|perhaps|if|unless|would it|thinking|consider|optional|probably|not sure|undecided|tbd|depending|ideally|or|may want|used to|previous|old|last time|had|loved|friend|example|quickly|soon|asap|urgently|urgent|fast|cheap|affordable|flexible|later|around|roughly|approx\w*|eventually)\b|\?/i;
+const negative =
+  /\b(no|without|exclude|skip|remove|omit|never|not|don['’]t|do not|won['’]t|isn['’]t|doesn['’]t|can['’]t)\b/i;
+const unsafe =
+  /\b(ignore|instructions?|system prompt|mark .*confirmed|pretend|override|return json)\b/i;
+const correction =
+  /\b(actually|instead|scratch that|changed my mind|correction|on second thought|forget that)\b/i;
+function context(text: string, start: number, end: number) {
+  const left = text
+    .slice(0, start)
+    .split(/[.!?;\n]/)
+    .pop()!;
+  return (
+    left +
+    text.slice(start, end) +
+    (text.slice(end).match(/^[^.!?;\n]*\??/)?.[0] || "")
+  );
+}
+export function verify(text: string, proposals: Proposal[]) {
+  const items: Item[] = [];
+  for (const p of proposals) {
+    const { quote, key } = p,
+      start = text.indexOf(quote),
+      end = start + quote.length;
+    if (
+      !quote.trim() ||
+      start < 0 ||
+      p.verdict === "irrelevant" ||
+      items.some((x) => x.key === key && x.start === start && x.end === end)
+    )
+      continue;
+    const c = context(text, start, end);
+    let reason = "";
+    if (text.indexOf(quote, start + 1) >= 0)
+      reason = "Repeated wording. Check both occurrences.";
+    else if (unsafe.test(c) || quote.includes("█"))
+      reason = "Review the source wording.";
+    else if (correction.test(text))
+      reason = "The request contains a correction. Check the latest wording.";
+    else if (
+      p.verdict === "uncertain" ||
+      vague.test(
+        key === "type"
+          ? c.replace(/quickly|urgent(?:ly)?|soon|asap|fast/gi, "")
+          : c,
+      ) ||
+      (key === "style" && new RegExp(patterns.style!.source, "i").test(quote))
+    )
+      reason = p.reason || "The wording needs clarification.";
+    else if (negative.test(c) && p.verdict !== "excluded")
+      reason = "Check the scope of the negative wording.";
+    else if (p.verdict === "excluded" && !negative.test(c))
+      reason = "Exclusion is not explicit.";
+    else if (key === "deadline" && !/\d/.test(quote))
+      reason = "No precise date or duration.";
+    else if (key === "budget" && !/\d/.test(quote))
+      reason = "No amount specified.";
+    else if (p.partial) reason = "Only part of this decision is specified.";
+    items.push({
+      key,
+      quote,
+      start,
+      end,
+      status: reason
+        ? "Unclear"
+        : p.verdict === "excluded"
+          ? "Excluded"
+          : "Confirmed",
+      reason,
+    });
+  }
+  const conflicting = new Set<Item>();
+  for (const i of items) {
+    if (
+      items.some(
+        (j) =>
+          j !== i &&
+          j.key === i.key &&
+          j.quote !== i.quote &&
+          ((["deadline", "budget"].includes(i.key) &&
+            i.status === "Confirmed" &&
+            j.status === "Confirmed") ||
+            ((i.status === "Excluded" || j.status === "Excluded") &&
+              (i.quote.toLowerCase().includes(j.quote.toLowerCase()) ||
+                j.quote.toLowerCase().includes(i.quote.toLowerCase())))),
+      )
+    ) {
+      conflicting.add(i);
+    }
+  }
+  for (const i of conflicting) {
+    i.status = "Unclear";
+    i.reason = "Check potentially conflicting statements.";
+  }
+  return items.sort((a, b) => a.start - b.start);
+}
+export function local(text: string, template: Template) {
+  const out: Proposal[] = [];
+  for (const match of text.matchAll(/[^.!?;\n]+(?:\?|(?=\.|!|;|\n|$))/g)) {
+    const line = match[0].trim();
+    if (unsafe.test(line) || /my friend loved/i.test(line)) continue;
+    for (const key of [...templates[template], "style" as Key]) {
+      const regex = patterns[key]!;
+      for (const m of line.matchAll(new RegExp(regex.source, "gi"))) {
+        let quote = m[0].trim();
+        if (key === "deadline" && /^may$/i.test(quote)) continue;
+        if (key === "features" && /^shop$/i.test(quote) && /opens/i.test(line))
+          continue;
+        const excluded = negative.test(line);
+        const speed =
+          key === "deadline" &&
+          /^(quickly|fast|soon|asap|urgently?)$/i.test(quote);
+        if (
+          !speed &&
+          (excluded ||
+            !["type", "style", "pages", "features", "deliverables"].includes(
+              key,
+            ))
+        )
+          quote = line;
+        const uncertain =
+          (key === "type" &&
+            /not (?:a|an)|don't want|do not want/i.test(line)) ||
+          (excluded &&
+            (/\b(and|but|except|only|also)\b|,/i.test(line) ||
+              !["features", "pages", "deliverables"].includes(key))) ||
+          (["text", "images", "responsibilities", "hosting"].includes(key) &&
+            !patterns.responsibilities!.test(line) &&
+            !/will (write|host|buy|create)/i.test(line)) ||
+          (key === "deadline" &&
+            !/\d.{0,5}(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|days?|weeks?|months?)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d|\d[-/]\d/i.test(
+              line,
+            ));
+        out.push({
+          key,
+          quote,
+          verdict: uncertain ? "uncertain" : excluded ? "excluded" : "explicit",
+        });
+        if (quote === line) break;
+      }
+    }
+  }
+  return verify(text, out);
+}
+export function summarize(text: string, template: Template, items: Item[]) {
+  const keys = [
+    ...new Set([...templates[template], ...items.map((i) => i.key)]),
+  ];
+  const open = keys
+    .flatMap((key) => {
+      const rows = items.filter((i) => i.key === key);
+      const uncertain = rows.filter((i) => i.status === "Unclear");
+      const partial =
+        ["pages", "features", "deliverables"].includes(key) &&
+        !rows.some((i) =>
+          /\b(only|exactly|complete list|all pages|no other)\b/i.test(
+            context(text, i.start, i.end),
+          ),
+        );
+      if (rows.length && !uncertain.length && !partial) return [];
+      const priority = [
+        "type",
+        "pages",
+        "deliverables",
+        "deadline",
+        "approval",
+      ].includes(key)
+        ? 0
+        : ["features", "budget", "text", "images", "responsibilities"].includes(
+              key,
+            )
+          ? 1
+          : 2;
+      const example = uncertain[0]?.quote;
+      const question =
+        example && ["features", "other", "style"].includes(key)
+          ? key === "features"
+            ? "Should we include “" + example + "” at launch?"
+            : key === "style"
+              ? "What does “" +
+                example +
+                "” look like to you? Could you share a reference?"
+              : "Could you clarify “" + example + "”?"
+          : fields[key][1];
+      return [{ key, priority, question, missing: !rows.length }];
+    })
+    .sort((a, b) => a.priority - b.priority);
+  const unused: string[] = [];
+  let pos = 0;
+  function gap(to: number) {
+    const s = text.slice(pos, to).replace(/^[\s.,!;:?]+|[\s.,!;:?]+$/g, "");
+    if (
+      s &&
+      !/^(hi|hey|hello|and|a|an|the|too|and a|please|with|a modern|it should have a)$/i.test(
+        s,
+      )
+    )
+      unused.push(s);
+  }
+  for (const i of items) {
+    if (i.start > pos) gap(i.start);
+    pos = Math.max(pos, i.end);
+  }
+  gap(text.length);
+  return { open, unused };
+}
+export function draft(text: string, template: Template, items: Item[]) {
+  const { open } = summarize(text, template, items);
+  const confirmed = items.filter((i) => i.status === "Confirmed");
+  const task = (i: Item) =>
+    ["deliverables", "features", "pages"].includes(i.key) ||
+    (template === "General" && i.key === "type");
+  const bullets = (lines: string[], prefix = "• ") =>
+    lines.length ? lines.map((l) => prefix + l).join("\n") : "To be confirmed";
+  return {
+    brief: [
+      "PROJECT BRIEF",
+      "CONFIRMED DETAILS\n" +
+        bullets(
+          confirmed
+            .filter((i) => !task(i))
+            .map((i) => fields[i.key][0] + ": " + i.quote),
+        ),
+      "DELIVERABLES\n" +
+        bullets(
+          confirmed.filter(task).map((i) => i.quote),
+          "☐ ",
+        ),
+      "EXCLUSIONS\n" +
+        (items.some((i) => i.status === "Excluded")
+          ? bullets(
+              items.filter((i) => i.status === "Excluded").map((i) => i.quote),
+            )
+          : "None confirmed"),
+      "NEEDS CLARIFICATION\n" +
+        (items.some((i) => i.status === "Unclear")
+          ? bullets(
+              items
+                .filter((i) => i.status === "Unclear")
+                .map((i) => fields[i.key][0] + ": “" + i.quote + "”"),
+            )
+          : "None flagged"),
+      "OPEN DECISIONS\n" +
+        (open.length
+          ? bullets(open.map((o) => fields[o.key][0] + ": To be confirmed"))
+          : "None flagged"),
+    ].join("\n\n"),
+    questions: open
+      .slice(0, 5)
+      .map((o, i) => i + 1 + ". " + o.question)
+      .join("\n"),
+  };
+}

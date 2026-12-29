@@ -1,0 +1,519 @@
+@import "tailwindcss";
+:root {
+  --ink: #152f2b;
+  --main: #116853;
+  --muted: #5d706b;
+  --line: #dce4de;
+}
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 50% 16%, #e7f3eb88, transparent 65%), #f8faf6;
+  color: var(--ink);
+  font:
+    14px/1.55 "Inter Variable",
+    sans-serif;
+  min-height: 100vh;
+}
+header {
+  background: #ffffffc9;
+  border-bottom: 1px solid var(--line);
+}
+.bar,
+.between,
+.action,
+.brand,
+button,
+nav,
+nav div,
+h2,
+label,
+.action small,
+.samples,
+.guide > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bar,
+.between,
+.action {
+  justify-content: space-between;
+}
+.bar {
+  max-width: 1240px;
+  margin: auto;
+  height: 74px;
+  padding: 0 5%;
+}
+.brand,
+h1,
+h2 {
+  font-family: "Manrope Variable", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+.brand {
+  font-size: 23px;
+}
+.brand span,
+nav span {
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: white;
+  background: var(--main);
+  width: 35px;
+  height: 35px;
+}
+svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  stroke-width: 1.85;
+}
+.brand svg,
+.guide svg {
+  width: 22px;
+  height: 22px;
+}
+button,
+select,
+summary {
+  font-size: 13px;
+  font-weight: 550;
+  color: #37514a;
+  cursor: pointer;
+}
+button:hover,
+summary:hover {
+  color: #058064;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #69b69f;
+  outline-offset: 3px;
+}
+main {
+  max-width: 824px;
+  padding: 42px 22px 65px;
+  margin: auto;
+}
+nav {
+  justify-content: center;
+  gap: 0;
+  font-size: 13px;
+  color: #75817d;
+  font-weight: 550;
+}
+nav div + div:before {
+  content: "";
+  height: 1px;
+  width: 52px;
+  background: #cfdad3;
+  margin: 0 10px;
+}
+nav span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  background: #edf1ed;
+  color: #63766d;
+  border: 1px solid var(--line);
+}
+nav .on {
+  color: var(--main);
+}
+nav .on span {
+  background: var(--main);
+  color: white;
+  border: 0;
+}
+.intro {
+  text-align: center;
+}
+h1 {
+  font-size: clamp(36px, 5vw, 56px);
+  line-height: 1.08;
+  margin: 30px 0 14px;
+}
+em {
+  font:
+    italic 1.09em/1 Georgia,
+    serif;
+  color: var(--main);
+  letter-spacing: -0.055em;
+}
+.intro > p {
+  font-size: 16px;
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+section,
+dialog {
+  background: white;
+  text-align: left;
+  border: 1px solid var(--line);
+  padding: 22px 24px;
+  border-radius: 18px;
+  box-shadow: 0 3px 8px #13372b05;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.composer {
+  padding: 22px 26px 0;
+  overflow: hidden;
+  box-shadow:
+    0 16px 42px -18px #173f3929,
+    0 3px 6px #14322005;
+  border-color: #d0ded6;
+}
+.composer:focus-within {
+  border-color: #6ba795;
+}
+label {
+  font-weight: 650;
+  font-size: 15px;
+}
+label svg,
+.guide svg,
+.small svg {
+  color: var(--main);
+}
+select,
+.small {
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: white;
+  font-size: 12px;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.7;
+  font-size: 15px;
+}
+.composer textarea {
+  height: 165px;
+  padding: 19px 0;
+  outline: none;
+  min-height: 100px;
+}
+textarea::placeholder {
+  color: #84908c;
+}
+small,
+.samples {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.tools {
+  padding: 10px 0 16px;
+}
+.action {
+  padding: 16px 26px;
+  border-top: 1px solid var(--line);
+  margin: 0 -26px;
+  background: #fafcf9;
+}
+.primary {
+  background: var(--main);
+  color: white;
+  padding: 13px 20px;
+  border-radius: 11px;
+  font-weight: 600;
+  font-size: 14px;
+  justify-content: center;
+  gap: 12px;
+}
+.primary:hover:enabled {
+  background: #094f40;
+  color: white;
+}
+.primary:disabled {
+  opacity: 0.78;
+}
+.samples {
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 22px 0 40px;
+}
+.samples button {
+  border-radius: 20px;
+}
+.small:hover {
+  background: #eef6f1;
+}
+.small svg,
+.action svg:not(button svg) {
+  width: 15px;
+  height: 15px;
+}
+.guide {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 28px 4px;
+  text-align: left;
+}
+.guide > div {
+  gap: 12px;
+}
+.guide small {
+  display: block;
+  margin-top: 2px;
+}
+.wide {
+  max-width: 1120px;
+}
+.heading {
+  margin: 32px 0 24px;
+}
+.heading h1 {
+  font-size: 36px;
+  margin: 8px 0;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 22px;
+  align-items: start;
+}
+aside {
+  position: sticky;
+  top: 12px;
+  max-height: 96vh;
+  overflow: auto;
+}
+.source {
+  line-height: 1.9;
+  white-space: pre-wrap;
+  margin: 12px 0;
+  max-height: 35vh;
+  overflow: auto;
+}
+mark {
+  background: #ffdf8b;
+  border-radius: 3px;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  margin-bottom: 10px;
+}
+.Confirmed {
+  color: var(--main);
+}
+.Unclear {
+  color: #945306;
+}
+.row,
+.line {
+  width: 100%;
+  padding: 11px 0;
+  border-top: 1px solid #edf0ec;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 400;
+}
+.row {
+  justify-content: space-between;
+}
+.row b {
+  font-size: 12px;
+  color: var(--muted);
+}
+.row p {
+  margin: 3px 0;
+}
+.row:hover,
+.active {
+  background: #edf8ef;
+}
+.editor {
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+}
+.editor textarea {
+  margin: 18px 0 6px;
+  height: 560px;
+  padding: 15px;
+  background: #fafbf8;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.editor > div textarea {
+  height: 295px;
+}
+.editor h2 {
+  margin: 0;
+}
+dialog {
+  margin: auto;
+  max-width: min(90vw, 470px);
+}
+dialog::backdrop {
+  background: #11272180;
+}
+dialog p,
+.editor p {
+  margin: 12px 0;
+  color: var(--muted);
+}
+.spin {
+  animation: rotate 1s linear infinite;
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 760px) {
+  .bar {
+    height: 60px;
+    padding: 0 15px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .brand span {
+    width: 30px;
+    height: 30px;
+  }
+  .bar button {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .bar .flex {
+    gap: 9px;
+  }
+  main {
+    padding: 25px 15px;
+  }
+  .intro > p {
+    font-size: 14px;
+    margin-bottom: 20px;
+  }
+  nav div + div:before {
+    width: 20px;
+    margin: 0 3px;
+  }
+  nav div {
+    gap: 6px;
+  }
+  section,
+  .composer {
+    padding: 16px;
+  }
+  .composer {
+    padding-bottom: 0;
+  }
+  .action {
+    margin: 0 -16px;
+    padding: 14px;
+    flex-direction: column-reverse;
+  }
+  .action button {
+    width: 100%;
+  }
+  .samples {
+    font-size: 0;
+    gap: 5px;
+    margin: 16px 0 25px;
+  }
+  .samples button {
+    font-size: 11px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .guide,
+  .heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+  }
+  .guide {
+    padding-left: 12%;
+  }
+  .split {
+    display: block;
+  }
+  aside {
+    position: static;
+    max-height: none;
+  }
+  .heading h1 {
+    font-size: 29px;
+  }
+  .editor .small {
+    padding: 6px;
+    font-size: 11px;
+  }
+  .editor textarea {
+    font-size: 16px;
+  }
+  h2 {
+    font-size: 17px;
+  }
+}
+.tasks {
+  margin: 16px 0 4px;
+  background: #f3f8f5;
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+.tasks label {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 450;
+  cursor: pointer;
+}
+.tasks input {
+  accent-color: var(--main);
+}
+.printout {
+  display: none;
+}
+@media print {
+  @page {
+    size: auto;
+    margin: 18mm;
+  }
+  body {
+    background: white;
+  }
+  header,
+  main,
+  dialog {
+    display: none !important;
+  }
+  .printout {
+    display: block;
+    font-size: 11pt;
+    overflow-wrap: anywhere;
+  }
+  .printout strong {
+    font-size: 20pt;
+    letter-spacing: -1px;
+    color: var(--main);
+  }
+  .printout h3 {
+    font-size: 11pt;
+    font-weight: 750;
+    border-bottom: 1px solid #abc7bb;
+    margin: 16pt 0 5pt;
+    break-after: avoid;
+  }
+  .printout p {
+    white-space: pre-wrap;
+    break-inside: avoid;
+    margin: 4pt 0;
+  }
+}
