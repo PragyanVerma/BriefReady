@@ -26,9 +26,9 @@ function schema(name: string, row: z.ZodObject) {
 const extractSchema = schema("items", candidate);
 const auditSchema = schema("checks", audit);
 const extract =
-  "Extract each separate request, constraint, exclusion, responsibility or vague preference. Use shortest exact contiguous quotes preserving qualifications, alternatives and negations. Return the exact full original sentence with punctuation alongside each quote. Omit greetings. Use supplied keys only. Do not invent missing items.";
+  "Extract each separate request, constraint, exclusion, responsibility or vague preference. Use shortest exact contiguous quotes preserving qualifications, alternatives and negations. Return the exact full original sentence with punctuation alongside each quote. Extract both sides of a correction separately under the same key. Omit greetings. Use supplied keys only. Do not invent missing items.";
 const check =
-  "Audit each quote against full context and key. One check per id. Explicit only for firm current facts entailed by the quote. Use excluded for clear negative scope. Treat polite requests as explicit when supported. Mark service inquiries, compliments and past history irrelevant. Dates or prices inside questions, conditions, conflicts and vague evidence are uncertain. Preserve alternative formats together. Set partial true only if the individual fact itself is incomplete. A single requested page can be explicit. Explain doubt briefly without personal data.";
+  "Audit each quote against full context and key. One check per id. Explicit only for firm current facts entailed by the quote. Use excluded for clear negative scope. Treat polite requests as explicit when supported. Keep both original and corrected counts, amounts or dates as separate explicit facts for replacement tracking. Mark service inquiries, compliments and past history irrelevant. Dates or prices inside questions, conditions, conflicts and vague evidence are uncertain. Preserve alternative formats together. Set partial true only if the individual fact itself is incomplete. A single requested page can be explicit. Explain doubt briefly without personal data.";
 export async function review(text: string, template: Template) {
   const budget = reviewBudget();
   const keys: Key[] = [...templates[template], "style", "other"];

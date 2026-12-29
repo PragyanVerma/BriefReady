@@ -33,6 +33,7 @@ export const fields = {
 export type Key = keyof typeof fields;
 export type Template = "Website" | "General";
 export type Item = {
+  replaces?: import("./contract").Finding["replaces"];
   key: Key;
   quote: string;
   start: number;
@@ -195,6 +196,45 @@ export function verify(text: string, proposals: Proposal[]) {
       reason,
     });
   }
+  items.sort((a, b) => a.start - b.start);
+  function count(row: Item) {
+    return row.quote
+      .match(
+        /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i,
+      )?.[0]
+      .toLowerCase();
+  }
+  function comparable(a: Item, b: Item) {
+    return (
+      a.key === b.key &&
+      (["deadline", "budget"].includes(a.key) ||
+        (a.key === "pages" &&
+          !!count(a) &&
+          !!count(b) &&
+          count(a) !== count(b)))
+    );
+  }
+  for (const current of [...items]) {
+    if (current.status !== "Confirmed") continue;
+    const prior = items.filter(
+      (old) => old.end <= current.start && comparable(old, current),
+    );
+    const old = prior.at(-1);
+    if (!old) continue;
+    // Require a local correction marker, never one elsewhere in the request.
+    const bridge = text.slice(old.end, current.start);
+    if (
+      bridge.length > 80 ||
+      /[.!?].+[.!?]/.test(bridge) ||
+      !correction.test(bridge + " " + current.quote)
+    )
+      continue;
+    current.replaces = {
+      quote: old.quote,
+      span: { start: old.start, end: old.end },
+    };
+    items.splice(items.indexOf(old), 1);
+  }
   const conflicting = new Set<Item>();
   for (const i of items) {
     if (
@@ -203,7 +243,7 @@ export function verify(text: string, proposals: Proposal[]) {
           j !== i &&
           j.key === i.key &&
           j.quote !== i.quote &&
-          ((["deadline", "budget"].includes(i.key) &&
+          ((comparable(i, j) &&
             i.status === "Confirmed" &&
             j.status === "Confirmed") ||
             ((i.status === "Excluded" || j.status === "Excluded") &&

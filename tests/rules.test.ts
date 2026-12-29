@@ -110,3 +110,31 @@ it("flags ambiguous repeats inside a sentence", () => {
     ])[0].status,
   ).toBe("Unclear");
 });
+it.each([
+  ["Five pages, actually seven. Budget ₹800.", "Five pages", "seven"],
+  ["3 pages. Make that 4. Budget ₹800.", "3 pages", "4"],
+])("limits replacements to the corrected fact", (text, old, quote) => {
+  const rows = verify(text, [
+    { key: "pages", quote: old, verdict: "explicit" },
+    { key: "pages", quote, verdict: "explicit" },
+    { key: "budget", quote: "₹800", verdict: "explicit" },
+  ]);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toMatchObject({
+    quote,
+    status: "Confirmed",
+    replaces: { quote: old, span: { start: 0, end: old.length } },
+  });
+  expect(rows[1]).toMatchObject({ status: "Confirmed", key: "budget" });
+});
+it.each([
+  ["5 pages", "7 pages"],
+  ["four pages", "nine pages"],
+])("keeps both competing counts open", (a, b) => {
+  expect(
+    verify(
+      a + ". " + b,
+      [a, b].map((quote) => ({ key: "pages", quote, verdict: "explicit" })),
+    ).map((r) => r.status),
+  ).toEqual(["Unclear", "Unclear"]);
+});
