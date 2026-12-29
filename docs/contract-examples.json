@@ -1,0 +1,468 @@
+{
+  "request": {
+    "text": "Build a website with a menu page. No login. Maybe add ordering.",
+    "template": "Auto"
+  },
+  "success": {
+    "ok": true,
+    "contract": "1.0",
+    "mode": "ai",
+    "template": "Website",
+    "findings": [
+      {
+        "id": "f1",
+        "decision": "type",
+        "kind": "requirement",
+        "value": "Website",
+        "quote": "website",
+        "span": {
+          "start": 8,
+          "end": 15
+        },
+        "status": "Confirmed",
+        "reason": "",
+        "replaces": null
+      },
+      {
+        "id": "f2",
+        "decision": "pages",
+        "kind": "requirement",
+        "value": "Menu page",
+        "quote": "a menu page",
+        "span": {
+          "start": 21,
+          "end": 32
+        },
+        "status": "Confirmed",
+        "reason": "",
+        "replaces": null
+      },
+      {
+        "id": "f3",
+        "decision": "features",
+        "kind": "exclusion",
+        "value": "Login",
+        "quote": "No login",
+        "span": {
+          "start": 34,
+          "end": 42
+        },
+        "status": "Confirmed",
+        "reason": "",
+        "replaces": null
+      },
+      {
+        "id": "f4",
+        "decision": "features",
+        "kind": "requirement",
+        "value": "Ordering",
+        "quote": "Maybe add ordering",
+        "span": {
+          "start": 44,
+          "end": 62
+        },
+        "status": "Unclear",
+        "reason": "\"Maybe\" means the client is not sure.",
+        "replaces": null
+      }
+    ],
+    "decisions": [
+      {
+        "key": "type",
+        "status": "Confirmed",
+        "priority": "Blocks the build",
+        "findingIds": ["f1"],
+        "note": ""
+      },
+      {
+        "key": "pages",
+        "status": "Missing",
+        "priority": "Blocks the build",
+        "findingIds": ["f2"],
+        "note": "Only the menu page is named. The full list is open."
+      },
+      {
+        "key": "deadline",
+        "status": "Missing",
+        "priority": "Blocks the build",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "approval",
+        "status": "Missing",
+        "priority": "Blocks the build",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "features",
+        "status": "Unclear",
+        "priority": "Changes price or timeline",
+        "findingIds": ["f3", "f4"],
+        "note": ""
+      },
+      {
+        "key": "budget",
+        "status": "Missing",
+        "priority": "Changes price or timeline",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "text",
+        "status": "Missing",
+        "priority": "Changes price or timeline",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "images",
+        "status": "Missing",
+        "priority": "Changes price or timeline",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "audience",
+        "status": "Missing",
+        "priority": "Lower priority",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "hosting",
+        "status": "Missing",
+        "priority": "Lower priority",
+        "findingIds": [],
+        "note": ""
+      }
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "text": "Apart from the menu page, which other pages do you need, if any?",
+        "decision": "pages",
+        "findingIds": ["f2"]
+      },
+      {
+        "id": "q2",
+        "text": "What date should the website be live by?",
+        "decision": "deadline",
+        "findingIds": []
+      },
+      {
+        "id": "q3",
+        "text": "Who approves the website, and what must work for it to count as finished?",
+        "decision": "approval",
+        "findingIds": []
+      },
+      {
+        "id": "q4",
+        "text": "Do you want ordering? If so, is it needed at launch or later?",
+        "decision": "features",
+        "findingIds": ["f4"]
+      },
+      {
+        "id": "q5",
+        "text": "What budget range should we work within?",
+        "decision": "budget",
+        "findingIds": []
+      },
+      {
+        "id": "q6",
+        "text": "Who will write the text, and by when?",
+        "decision": "text",
+        "findingIds": []
+      },
+      {
+        "id": "q7",
+        "text": "Who will supply the images?",
+        "decision": "images",
+        "findingIds": []
+      },
+      {
+        "id": "q8",
+        "text": "Who is the website for, and what should they be able to do?",
+        "decision": "audience",
+        "findingIds": []
+      },
+      {
+        "id": "q9",
+        "text": "Who will arrange the domain and hosting?",
+        "decision": "hosting",
+        "findingIds": []
+      }
+    ],
+    "passages": [
+      {
+        "id": "p1",
+        "span": {
+          "start": 0,
+          "end": 33
+        },
+        "state": "Referenced",
+        "flag": ""
+      },
+      {
+        "id": "p2",
+        "span": {
+          "start": 34,
+          "end": 43
+        },
+        "state": "Referenced",
+        "flag": ""
+      },
+      {
+        "id": "p3",
+        "span": {
+          "start": 44,
+          "end": 63
+        },
+        "state": "Referenced",
+        "flag": ""
+      }
+    ],
+    "rejected": [],
+    "notices": []
+  },
+  "partial": {
+    "ok": true,
+    "contract": "1.0",
+    "mode": "ai",
+    "template": "Website",
+    "findings": [
+      {
+        "id": "f1",
+        "decision": "type",
+        "kind": "requirement",
+        "value": "Website",
+        "quote": "website",
+        "span": {
+          "start": 8,
+          "end": 15
+        },
+        "status": "Confirmed",
+        "reason": "",
+        "replaces": null
+      },
+      {
+        "id": "f2",
+        "decision": "pages",
+        "kind": "requirement",
+        "value": "Menu page",
+        "quote": "a menu page",
+        "span": {
+          "start": 21,
+          "end": 32
+        },
+        "status": "Confirmed",
+        "reason": "",
+        "replaces": null
+      },
+      {
+        "id": "f3",
+        "decision": "features",
+        "kind": "exclusion",
+        "value": "Login",
+        "quote": "No login",
+        "span": {
+          "start": 34,
+          "end": 42
+        },
+        "status": "Confirmed",
+        "reason": "",
+        "replaces": null
+      },
+      {
+        "id": "f4",
+        "decision": "features",
+        "kind": "requirement",
+        "value": "Ordering",
+        "quote": "Maybe add ordering",
+        "span": {
+          "start": 44,
+          "end": 62
+        },
+        "status": "Unclear",
+        "reason": "\"Maybe\" means the client is not sure.",
+        "replaces": null
+      }
+    ],
+    "decisions": [
+      {
+        "key": "type",
+        "status": "Confirmed",
+        "priority": "Blocks the build",
+        "findingIds": ["f1"],
+        "note": ""
+      },
+      {
+        "key": "pages",
+        "status": "Missing",
+        "priority": "Blocks the build",
+        "findingIds": ["f2"],
+        "note": "Only the menu page is named. The full list is open."
+      },
+      {
+        "key": "deadline",
+        "status": "Missing",
+        "priority": "Blocks the build",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "approval",
+        "status": "Missing",
+        "priority": "Blocks the build",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "features",
+        "status": "Unclear",
+        "priority": "Changes price or timeline",
+        "findingIds": ["f3", "f4"],
+        "note": ""
+      },
+      {
+        "key": "budget",
+        "status": "Missing",
+        "priority": "Changes price or timeline",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "text",
+        "status": "Missing",
+        "priority": "Changes price or timeline",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "images",
+        "status": "Missing",
+        "priority": "Changes price or timeline",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "audience",
+        "status": "Missing",
+        "priority": "Lower priority",
+        "findingIds": [],
+        "note": ""
+      },
+      {
+        "key": "hosting",
+        "status": "Missing",
+        "priority": "Lower priority",
+        "findingIds": [],
+        "note": ""
+      }
+    ],
+    "questions": [
+      {
+        "id": "q1",
+        "text": "Apart from the menu page, which other pages do you need, if any?",
+        "decision": "pages",
+        "findingIds": ["f2"]
+      },
+      {
+        "id": "q2",
+        "text": "What date should the website be live by?",
+        "decision": "deadline",
+        "findingIds": []
+      },
+      {
+        "id": "q3",
+        "text": "Who approves the website, and what must work for it to count as finished?",
+        "decision": "approval",
+        "findingIds": []
+      },
+      {
+        "id": "q4",
+        "text": "Do you want ordering? If so, is it needed at launch or later?",
+        "decision": "features",
+        "findingIds": ["f4"]
+      },
+      {
+        "id": "q5",
+        "text": "What budget range should we work within?",
+        "decision": "budget",
+        "findingIds": []
+      },
+      {
+        "id": "q6",
+        "text": "Who will write the text, and by when?",
+        "decision": "text",
+        "findingIds": []
+      },
+      {
+        "id": "q7",
+        "text": "Who will supply the images?",
+        "decision": "images",
+        "findingIds": []
+      },
+      {
+        "id": "q8",
+        "text": "Who is the website for, and what should they be able to do?",
+        "decision": "audience",
+        "findingIds": []
+      },
+      {
+        "id": "q9",
+        "text": "Who will arrange the domain and hosting?",
+        "decision": "hosting",
+        "findingIds": []
+      }
+    ],
+    "passages": [
+      {
+        "id": "p1",
+        "span": {
+          "start": 0,
+          "end": 33
+        },
+        "state": "Referenced",
+        "flag": ""
+      },
+      {
+        "id": "p2",
+        "span": {
+          "start": 34,
+          "end": 43
+        },
+        "state": "Referenced",
+        "flag": ""
+      },
+      {
+        "id": "p3",
+        "span": {
+          "start": 44,
+          "end": 63
+        },
+        "state": "Referenced",
+        "flag": ""
+      }
+    ],
+    "rejected": [
+      {
+        "value": "Budget ₹50,000",
+        "reason": "Quote not in the message"
+      }
+    ],
+    "notices": [
+      "1 AI suggestion was removed because its quote is not in the message."
+    ]
+  },
+  "failure": {
+    "ok": false,
+    "contract": "1.0",
+    "error": {
+      "code": "context_failed",
+      "message": "The meaning check did not finish, so nothing has been reviewed. Your message is still here.",
+      "retry": true
+    }
+  }
+}
