@@ -87,3 +87,11 @@ it("shares one retry across both passes", async () => {
   await expect(run()).rejects.toMatchObject({ code: "busy" });
   expect(fn).toHaveBeenCalledTimes(3);
 });
+it("accepts a one-sentence preface on the same line, without accepting truncated objects", async () => {
+  serve("Here are the results. " + JSON.stringify({ items: [good] }), {
+    checks: [verdict],
+  });
+  expect((await run()).items[0]).toMatchObject({ quote: "poster" });
+  serve('{"items":[{"key":"type","quote":"poster"}]');
+  await expect(run()).rejects.toMatchObject({ code: "bad_output" });
+});

@@ -320,3 +320,22 @@ it("allows a single grounded question", async () => {
     question,
   );
 });
+it("uses the requested object when a website is given as background", () => {
+  for (const input of [
+    "Our website needs a product video.",
+    "For our website, design a poster.",
+    "We have a logo. Build us a website.",
+  ])
+    expect(detect(input)).toBe(input.includes("Build") ? "Website" : "General");
+});
+it("keeps a complete alternatives clause even if extraction drops the second format", async () => {
+  for (const pair of ["PNG or SVG", "PDF or DOCX"]) {
+    const r = await run("Design a logo in " + pair + ".", [
+      ["type", "logo"],
+      ["deliverables", pair.split(" ")[0]],
+    ]);
+    expect(
+      r.confirmed.find((f) => f.decision === "deliverables")?.quote,
+    ).toContain(pair);
+  }
+});

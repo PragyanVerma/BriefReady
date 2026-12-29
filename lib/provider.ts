@@ -182,7 +182,7 @@ export async function ask(
     const clean = answer
       .trim()
       .replace(
-        /^(?:[^\n{}\[\]]{1,160}\n)?(?:\x60{3}(?:json)?\s*)?|\x60{3}$/gi,
+        /^(?:[^\n{}\[\]]{1,160}(?:\n|[.:]\s+))?(?:\x60{3}(?:json)?\s*)?|\x60{3}$/gi,
         "",
       );
     return JSON.parse(clean);

@@ -77,16 +77,25 @@ export const templates: Record<Template, Key[]> = {
   ],
 };
 export function detect(text: string): Template {
-  const cleaned = sentences(text)
+  const parts = sentences(text)
     .map((s) => s.body)
-    .filter(
-      (s) =>
-        !unsafe.test(s) && !/\b(?:old|previous|past)\s+(?:web)?site\b/i.test(s),
-    )
-    .join(" ");
-  const product = cleaned.match(
-    /\b(?:website|web site|webpage|landing page|web design|web pages?|online (?:store|shop)|e-commerce site|(?<!construction )site|poster|brochure|logo|video|flyer|menu card|mobile app|illustration|newsletter|animation|brand identity|podcast)s?\b/i,
-  );
+    .filter((s) => !unsafe.test(s));
+  const target =
+    /\b(?:website|web site|webpage|landing page|web design|web pages?|online (?:store|shop)|e-commerce site|site|poster|brochure|logo|video|flyer|menu card|mobile app|illustration|newsletter|animation|brand identity|podcast)s?\b/i;
+  const request =
+    /\b(?:need(?:s)?|want|build|make|create|design|develop|produce|deliver|redesign|redo|looking for|would like)\b/i;
+  const focused = parts
+    .map((s) => {
+      const verb = request.exec(s);
+      return verb ? s.slice(verb.index + verb[0].length).match(target) : null;
+    })
+    .find(Boolean);
+  const product =
+    focused ??
+    parts
+      .filter((s) => !/\b(?:old|previous|past)\s+(?:web)?site\b/i.test(s))
+      .join(" ")
+      .match(target);
   return product && /^(?:web|landing|online|e-commerce|site)/i.test(product[0])
     ? "Website"
     : "General";
@@ -184,6 +193,22 @@ export function verify(text: string, proposals: Proposal[]) {
     const own = clause(c, quote)
       .trim()
       .replace(/[.!;]+$/, "");
+    if (!ambiguous && key === "deliverables") {
+      // A single option is not a promise to deliver each format.
+      const options =
+        own.match(/\b[A-Z0-9]{2,8}(?:\s+or\s+[A-Z0-9]{2,8})+\b/g) ?? [];
+      const pair = options.find((option) =>
+        option.split(/\s+or\s+/).includes(quote),
+      );
+      if (pair) {
+        const left = start - pair.indexOf(quote);
+        if (text.slice(left, left + pair.length) === pair) {
+          start = left;
+          quote = pair;
+          end = start + quote.length;
+        }
+      }
+    }
     if (
       !ambiguous &&
       vague.test(own) &&

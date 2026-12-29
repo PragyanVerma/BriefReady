@@ -127,7 +127,13 @@ try {
         return r.fulfill({ status: 502, json: { error: "failed" } });
       });
       await btn("Analyse request");
-      await page.getByRole("alert").waitFor();
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "Your request is still here" })
+        .waitFor();
+      assert.equal(await input.inputValue(), "██████. A website.");
+      assert(await page.getByRole("button", { name: "Retry" }).isVisible());
+      assert.equal(await page.getByText("Original request").count(), 0);
       assert.equal(request.text, "██████. A website.");
       await btn("Keyword help");
       await page.getByText("Original request").waitFor();
