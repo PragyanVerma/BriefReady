@@ -12,38 +12,25 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 it("passes only the configured credential and checks both Adaption responses", async () => {
+  const chat = (data: unknown) =>
+    Response.json({
+      choices: [
+        { finish_reason: "stop", message: { content: JSON.stringify(data) } },
+      ],
+    });
   const fn = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(
-      Response.json({
-        status: "completed",
-        output_text: JSON.stringify({
-          items: [{ key: "features", quote: "No login" }],
-        }),
-      }),
+      chat({ items: [{ key: "features", quote: "No login" }] }),
     )
     .mockResolvedValueOnce(
-      Response.json({
-        status: "completed",
-        output: [
-          { type: "reasoning" },
+      chat({
+        checks: [
           {
-            type: "message",
-            content: [
-              {
-                type: "output_text",
-                text: JSON.stringify({
-                  checks: [
-                    {
-                      id: 0,
-                      verdict: "excluded",
-                      partial: false,
-                      reason: "Explicit exclusion",
-                    },
-                  ],
-                }),
-              },
-            ],
+            id: 0,
+            verdict: "excluded",
+            reason: "Explicit exclusion",
+            partial: false,
           },
         ],
       }),
@@ -65,7 +52,9 @@ it("passes only the configured credential and checks both Adaption responses", a
   });
   expect(fn).toHaveBeenCalledTimes(2);
   for (const [url, opts] of fn.mock.calls) {
-    expect(url).toBe("https://api.prod.adaptionlabs.ai/api/v1/responses");
+    expect(url).toBe(
+      "https://api.prod.adaptionlabs.ai/api/v1/chat/completions",
+    );
     expect(opts?.headers).toMatchObject({
       authorization: "Bearer test-placeholder",
     });
@@ -73,8 +62,8 @@ it("passes only the configured credential and checks both Adaption responses", a
     expect(JSON.parse(String(opts?.body))).toMatchObject({
       store: false,
       tools: [],
-      self_improvement: false,
-      agentic_memory: false,
+      tool_choice: "none",
+      response_format: { type: "json_schema", json_schema: { strict: true } },
       model: "gemma-4-31b-it",
     });
   }
@@ -112,4 +101,32 @@ it("retries one transient error without switching providers", async () => {
   expect(await ask("test", {})).toEqual({ ok: true });
   expect(fn).toHaveBeenCalledTimes(2);
   expect(fn.mock.calls[0][0]).toEqual(fn.mock.calls[1][0]);
+});
+
+it("preserves the unstructured benchmark path without enabling memory or tools", async () => {
+  const fn = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(
+      Response.json({
+        status: "completed",
+        output: [
+          { type: "reasoning" },
+          {
+            type: "message",
+            content: [{ type: "output_text", text: '{"ok":true}' }],
+          },
+        ],
+      }),
+    );
+  vi.stubGlobal("fetch", fn);
+  expect(await ask("test", {})).toEqual({ ok: true });
+  expect(fn.mock.calls[0][0]).toBe(
+    "https://api.prod.adaptionlabs.ai/api/v1/responses",
+  );
+  expect(JSON.parse(String(fn.mock.calls[0][1]?.body))).toMatchObject({
+    store: false,
+    agentic_memory: false,
+    self_improvement: false,
+    tools: [],
+  });
 });

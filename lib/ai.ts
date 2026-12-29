@@ -1,65 +1,93 @@
 import { AnalysisError } from "./errors";
-import { ask } from "./provider";
+import { ask, reviewBudget } from "./provider";
 export { ask };
 import { z } from "zod";
 import { templates, verify, type Template, type Key } from "./engine";
-const shape = z.object({
-  items: z
-    .array(
-      z.object({ key: z.string(), quote: z.string().trim().min(1).max(500) }),
-    )
-    .max(40),
+import type { Rejected } from "./contract";
+
+const candidate = z.object({ key: z.string(), quote: z.string() });
+const audit = z.object({
+  id: z.number(),
+  verdict: z.enum(["explicit", "uncertain", "irrelevant", "excluded"]),
+  reason: z.string(),
+  partial: z.boolean(),
 });
-const check = z.object({
-  checks: z
-    .array(
-      z.object({
-        id: z.number().int(),
-        verdict: z.enum(["explicit", "uncertain", "irrelevant", "excluded"]),
-        reason: z.string().max(200),
-        partial: z.boolean(),
-      }),
-    )
-    .max(40),
-});
-export async function analyze(text: string, template: Template) {
-  const keys: Key[] = [...templates[template], "style", "other"];
-  const { items } = shape.parse(
-    await ask(
-      'Extract each separate request, constraint, exclusion, responsibility or vague preference. Use shortest exact contiguous quotes preserving qualifications and negations. Omit small talk. Use only supplied keys. Do not invent missing items. Output {"items":[{"key":"type","quote":"website"}]}.',
-      { text, keys },
-    ),
+function schema(name: string, row: z.ZodObject) {
+  const result = z.toJSONSchema(
+    z.strictObject({ [name]: z.array(row.strict()) }),
   );
+  delete result.$schema;
+  return result;
+}
+const extractSchema = schema("items", candidate);
+const auditSchema = schema("checks", audit);
+const extract =
+  "Extract each separate request, constraint, exclusion, responsibility or vague preference. Use shortest exact contiguous quotes preserving qualifications, alternatives and negations. Omit greetings. Use supplied keys only. Do not invent missing items.";
+const check =
+  "Audit each quote against full context and key. One check per id. Explicit only for firm current facts entailed by the quote. Use excluded for clear negative scope. Treat polite requests as explicit when supported. Mark service inquiries, compliments and past history irrelevant. Dates or prices inside questions, conditions, conflicts and vague evidence are uncertain. Preserve alternative formats together. Set partial true only if the individual fact itself is incomplete. A single requested page can be explicit. Explain doubt briefly without personal data.";
+export async function review(text: string, template: Template) {
+  const budget = reviewBudget();
+  const keys: Key[] = [...templates[template], "style", "other"];
+  const raw = await ask(extract, { text, keys }, extractSchema, budget);
+  const { items } = z.object({ items: z.array(z.unknown()) }).parse(raw);
+  const rejected: Rejected[] = [];
   const valid = items
-    .filter((i) => keys.includes(i.key as Key) && text.includes(i.quote))
-    .map((i, id) => ({ ...i, id }));
-  if (!valid.length && items.length) throw Error("No evidence matched");
-  if (!valid.length) return [];
+    .flatMap((entry, id) => {
+      const row = candidate.safeParse(entry);
+      if (
+        !row.success ||
+        !keys.includes(row.data.key as Key) ||
+        !row.data.quote.trim()
+      ) {
+        rejected.push({
+          value: "Suggestion " + (id + 1),
+          reason: "Badly formed",
+        });
+        return [];
+      }
+      if (!text.includes(row.data.quote)) {
+        rejected.push({
+          value: row.data.quote,
+          reason: "Quote not in the message",
+        });
+        return [];
+      }
+      return [{ ...row.data, key: row.data.key as Key }];
+    })
+    .map((row, id) => ({ ...row, id }));
+  if (!valid.length) {
+    if (items.length) throw new AnalysisError("bad_output");
+    return { items: [], rejected };
+  }
   try {
-    const { checks } = check.parse(
-      await ask(
-        'Audit each quote against full context and its key. Return one check per id. explicit only for firm current facts entailed by quote and correctly categorized. excluded for clear negative scope. Treat polite requests as explicit when supported. Mark service inquiries irrelevant. Dates or prices inside questions, conditions, contradictions and ambiguous evidence are uncertain. Preserve alternative formats together. irrelevant for history, superseded or unrelated text. partial true if the quoted fact itself is incomplete. A single requested page can itself be explicit. Give a short reason without personal data. Output {"checks":[{"id":0,"verdict":"explicit","partial":false,"reason":""}]}',
-        { text, items: valid },
-      ),
+    const result = await ask(
+      check,
+      { text, items: valid },
+      auditSchema,
+      budget,
     );
-    return verify(
-      text,
-      valid.map((i) => {
-        const hits = checks.filter((c) => c.id === i.id);
-        return {
-          ...i,
-          key: i.key as Key,
-          ...(hits.length === 1
-            ? hits[0]
-            : {
-                verdict: "uncertain" as const,
-                reason: "No unique context verdict.",
-              }),
-        };
-      }),
-    );
+    const { checks } = z
+      .object({
+        checks: z.array(audit.extend({ partial: z.boolean().default(false) })),
+      })
+      .parse(result);
+    const byId = new Map(checks.map((c) => [c.id, c]));
+    if (
+      checks.length !== valid.length ||
+      byId.size !== valid.length ||
+      valid.some((i) => !byId.has(i.id))
+    )
+      throw new AnalysisError("context_failed");
+    const proposals = valid.map((i) => {
+      const c = byId.get(i.id)!;
+      return { ...i, ...c, reason: c.reason.slice(0, 200) };
+    });
+    return { items: verify(text, proposals), rejected };
   } catch (e) {
-    if (e instanceof AnalysisError) throw e;
+    if (e instanceof AnalysisError && e.code !== "bad_output") throw e;
     throw new AnalysisError("context_failed");
   }
+}
+export async function analyze(text: string, template: Template) {
+  return (await review(text, template)).items;
 }

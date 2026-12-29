@@ -2,7 +2,7 @@ import { AnalysisError, fail } from "../../../lib/errors";
 import { detect } from "../../../lib/engine";
 import { provider } from "../../../lib/provider";
 import { z } from "zod";
-import { analyze } from "../../../lib/ai";
+import { review } from "../../../lib/ai";
 export const maxDuration = 60;
 const limits = new Map<string, { expires: number; count: number }>();
 const input = z
@@ -39,10 +39,7 @@ export async function POST(req: Request) {
     const { text, template } = parsed.data;
     return Response.json(
       {
-        items: await analyze(
-          text,
-          template === "Auto" ? detect(text) : template,
-        ),
+        ...(await review(text, template === "Auto" ? detect(text) : template)),
       },
       { headers: { "Cache-Control": "no-store" } },
     );

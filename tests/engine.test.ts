@@ -61,7 +61,10 @@ function mock(...calls: unknown[]) {
   vi.stubEnv("AI_PROVIDER", "anthropic");
   vi.stubEnv("ANTHROPIC_API_KEY", "fake");
   const fetch = vi.fn(async () =>
-    Response.json({ content: [{ text: JSON.stringify(calls.shift()) }] }),
+    Response.json({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify(calls.shift()) }],
+    }),
   );
   vi.stubGlobal("fetch", fetch);
   return fetch;
@@ -83,7 +86,9 @@ it("checks context and rejects fabricated quotes before the second call", async 
 });
 it("does not confirm if a verdict is missing", async () => {
   mock({ items: [{ key: "type", quote: "logo" }] }, { checks: [] });
-  expect((await analyze("Need a logo", "General"))[0].status).toBe("Unclear");
+  await expect(analyze("Need a logo", "General")).rejects.toMatchObject({
+    code: "context_failed",
+  });
 });
 it("rejects malformed data", async () => {
   mock({ items: [{}] });
