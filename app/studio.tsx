@@ -54,7 +54,7 @@ const examples = [
   },
 ];
 const steps = ["Request", "Review", "Brief"];
-export default function Studio({ ai }: { ai: boolean }) {
+export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const [text, setText] = useState(""),
     [ranges, setRanges] = useState<[number, number][]>([]),
     [type, setType] = useState<Template | "Auto">("Auto");
@@ -140,7 +140,7 @@ export default function Studio({ ai }: { ai: boolean }) {
       setRead([]);
       setBrief(d.brief);
       setQuestions(d.questions);
-      setMode(useAI ? "Claude + rules" : "Local rules");
+      setMode(useAI ? ai + " + rules" : "Local rules");
       setStep(1);
     } catch {
       setError(
@@ -252,7 +252,9 @@ export default function Studio({ ai }: { ai: boolean }) {
         </p>
         <p>
           {ai
-            ? "AI review sends the redacted copy to our server and Anthropic for extraction and context review. Provider retention policies apply."
+            ? "AI review sends the message, including any details you leave visible, to our server and " +
+              (ai === "Claude" ? "Anthropic" : ai) +
+              " for extraction and context review. Provider retention policies apply."
             : "Local rules run in this browser. They look for English keywords and can miss context or mislabel requests."}{" "}
           This app does not save your messages. Refreshing clears the draft.
         </p>
@@ -371,13 +373,13 @@ export default function Studio({ ai }: { ai: boolean }) {
                 <small>
                   <LockKeyhole />
                   {ai
-                    ? "Redact private details before sending to Claude"
+                    ? "Redact private details before sending to " + ai
                     : "Local rules · Stays in your browser"}
                 </small>
                 <button
                   className="primary"
                   disabled={busy || !masked.replaceAll("█", "").trim()}
-                  onClick={() => run(ai)}
+                  onClick={() => run(Boolean(ai))}
                 >
                   {busy ? (
                     <>
