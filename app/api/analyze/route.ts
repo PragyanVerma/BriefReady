@@ -1,3 +1,4 @@
+import { provider } from "../../../lib/provider";
 import { z } from "zod";
 import { analyze } from "../../../lib/ai";
 export const maxDuration = 60;
@@ -16,7 +17,7 @@ function fail(status: number) {
   return Response.json({ error: "Analysis unavailable" }, { status });
 }
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return fail(503);
+  if (!provider()) return fail(503);
   if (
     !req.headers.get("content-type")?.startsWith("application/json") ||
     req.headers.get("sec-fetch-site") === "cross-site"

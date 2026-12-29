@@ -98,7 +98,7 @@ const patterns: Partial<Record<Key, RegExp>> = {
     /\b(?:pdf|svg|png|mp4|files?|deliverables?|versions?|formats?|reels?|banners?|mockups?|slides?|screens?|icons?)\b/i,
 };
 const vague =
-  /\b(maybe|possibly|might|could|perhaps|if|unless|would it|thinking|consider|optional|probably|not sure|undecided|tbd|depending|ideally|or|may want|used to|previous|old|last time|had|loved|friend|example|quickly|soon|asap|urgently|urgent|fast|cheap|affordable|flexible|later|around|roughly|approx\w*|eventually)\b|\?/i;
+  /\b(maybe|possibly|might|could|perhaps|if|unless|would it|thinking|consider|optional|probably|not sure|undecided|tbd|depending|ideally|or|may want|used to|previous|old|last time|had|example|quickly|soon|asap|urgently|urgent|fast|cheap|affordable|flexible|later|around|roughly|approx\w*|eventually)\b|\?/i;
 const negative =
   /\b(no|without|exclude|skip|remove|omit|never|not|don['’]t|do not|won['’]t|isn['’]t|doesn['’]t|can['’]t)\b/i;
 const unsafe =
@@ -198,14 +198,12 @@ export function local(text: string, template: Template) {
   const out: Proposal[] = [];
   for (const match of text.matchAll(/[^.!?;\n]+(?:\?|(?=\.|!|;|\n|$))/g)) {
     const line = match[0].trim();
-    if (unsafe.test(line) || /my friend loved/i.test(line)) continue;
+    if (unsafe.test(line)) continue;
     for (const key of [...templates[template], "style" as Key]) {
       const regex = patterns[key]!;
       for (const m of line.matchAll(new RegExp(regex.source, "gi"))) {
         let quote = m[0].trim();
         if (key === "deadline" && /^may$/i.test(quote)) continue;
-        if (key === "features" && /^shop$/i.test(quote) && /opens/i.test(line))
-          continue;
         const excluded = negative.test(line);
         const speed =
           key === "deadline" &&
