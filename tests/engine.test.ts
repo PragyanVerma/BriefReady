@@ -69,6 +69,7 @@ it("has 7 and 10 distinct decisions", () => {
 });
 function mock(...calls: unknown[]) {
   vi.stubEnv("AI_PROVIDER", "anthropic");
+  vi.stubEnv("ANTHROPIC_MODEL", "mock-model");
   vi.stubEnv("ANTHROPIC_API_KEY", "fake");
   const fetch = vi.fn(async () =>
     Response.json({

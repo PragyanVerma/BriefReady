@@ -3,21 +3,18 @@ import { AnalysisError } from "./errors";
 import { z } from "zod";
 
 export function provider() {
-  const name = process.env.AI_PROVIDER?.trim().toLowerCase() || "anthropic";
-  if (name === "adaption" && process.env.ADAPTION_API_KEY?.trim()) {
-    const model = process.env.ADAPTION_MODEL?.trim() || "qwen3.5-397b";
-    // Use a direct hosted model, never an inference stack with inherited tools.
-    if (!/^[a-z0-9][a-z0-9._-]*$/i.test(model)) return null;
-    return { name, model, label: "Adaption" } as const;
-  }
-  if (name === "anthropic" && process.env.ANTHROPIC_API_KEY?.trim()) {
-    return {
-      name,
-      model: process.env.ANTHROPIC_MODEL?.trim() || "claude-haiku-4-5",
-      label: "Claude",
-    } as const;
-  }
-  return null;
+  const name = process.env.AI_PROVIDER?.trim().toLowerCase();
+  if (name !== "anthropic" && name !== "adaption") return null;
+  const prefix = name.toUpperCase();
+  const model = process.env[prefix + "_MODEL"]?.trim();
+  const configured = !!process.env[prefix + "_API_KEY"]?.trim();
+  if (!configured || !model || !/^[a-z0-9][a-z0-9._-]*$/i.test(model))
+    return null;
+  return {
+    name,
+    model,
+    label: name === "adaption" ? "Adaption" : "Claude",
+  } as const;
 }
 
 const response = z.object({

@@ -147,11 +147,11 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
       setRead([]);
       setBrief(d.brief);
       setQuestions(d.questions);
-      setMode(useAI ? ai + " + rules" : "Keyword help");
+      setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
       setStep(1);
     } catch {
       setError(
-        "AI review failed. Your message is still here. Retry or use local rules.",
+        "AI review failed. Your message is still here. Retry or choose Keyword help.",
       );
     } finally {
       setBusy(false);
@@ -262,7 +262,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
             ? "AI review sends the message, including any details you leave visible, to our server and " +
               (ai === "Claude" ? "Anthropic" : ai) +
               " for extraction and context review. Provider retention policies apply."
-            : "Keyword help runs in this browser. They look for English keywords and can miss context or mislabel requests."}{" "}
+            : "Keyword help runs in this browser. It flags possible matches and confirms nothing."}{" "}
           This app does not save your messages. Refreshing clears the draft.
         </p>
       </dialog>
@@ -381,7 +381,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                   <LockKeyhole />
                   {ai
                     ? "Redact private details before sending to " + ai
-                    : "Keyword help · Stays in your browser"}
+                    : "AI unavailable · Choose Keyword help"}
                 </small>
                 <button
                   disabled={busy || !masked.replaceAll("█", "").trim()}
