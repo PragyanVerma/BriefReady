@@ -53,3 +53,31 @@ it("separates clauses and keeps doubt on its own feature", () => {
   expect(explicit(text, "search").status).toBe("Confirmed");
   expect(explicit(text, "payments").status).toBe("Unclear");
 });
+it.each([
+  ["5/2", "5 February", "2 May"],
+  ["03/04/2027", "3 April 2027", "4 March 2027"],
+  ["11/10", "11 October", "10 November"],
+])("explains both readings of %s", (quote, a, b) => {
+  const r = explicit(quote, quote, "deadline");
+  expect(r.status).toBe("Unclear");
+  expect(r.reason).toContain(a);
+  expect(r.reason).toContain(b);
+});
+it.each(["15k", "40,000", "2500", "10.50"])("requires currency for %s", (q) =>
+  expect(explicit(q, q, "budget").status).toBe("Unclear"),
+);
+it.each(["by Friday", "before our second shop opens", "before launch 2"])(
+  "keeps relative wording open: %s",
+  (q) => expect(explicit(q, q, "deadline").status).toBe("Unclear"),
+);
+it("keeps anchors, prices and honorifics intact", () => {
+  const text =
+    "Dr. Ali has Rs. 34,500.50. Our event is on 22 August. Launch at least a week before it.";
+  expect(explicit(text, "Rs. 34,500.50", "budget").status).toBe("Confirmed");
+  expect(explicit(text, "at least a week before it", "deadline")).toMatchObject(
+    { quote: "at least a week before it", status: "Confirmed" },
+  );
+  expect(
+    local(text, "Website").find((r) => r.key === "budget")?.quote,
+  ).toContain("Dr. Ali has Rs. 34,500.50");
+});

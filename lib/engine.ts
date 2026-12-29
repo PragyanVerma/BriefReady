@@ -1,3 +1,4 @@
+import { sentences, budgetReason, dateReason } from "./text";
 export const fields = {
   type: ["Project type", "What would you like us to create?"],
   pages: ["Page list", "Which pages should the finished website include?"],
@@ -106,14 +107,9 @@ export const unsafe =
 const correction =
   /\b(actually|instead|scratch that|changed my mind|correction|on second thought|make that)\b/i;
 function context(text: string, start: number, end: number) {
-  const left = text
-    .slice(0, start)
-    .split(/[.!?;\n]/)
-    .pop()!;
   return (
-    left +
-    text.slice(start, end) +
-    (text.slice(end).match(/^[^.!?;\n]*\??/)?.[0] || "")
+    sentences(text).find((s) => s.start <= start && end <= s.end)?.body ??
+    text.slice(start, end)
   );
 }
 function clause(sentence: string, quote: string) {
@@ -179,10 +175,10 @@ export function verify(text: string, proposals: Proposal[]) {
       reason = "Check whether the client wants this excluded.";
     else if (p.verdict === "excluded" && !negative.test(c))
       reason = "Exclusion is not explicit.";
-    else if (key === "deadline" && !/\d/.test(quote))
-      reason = "No precise date or duration.";
-    else if (key === "budget" && !/\d/.test(quote))
-      reason = "No amount specified.";
+    else if (key === "deadline" && dateReason(quote, text))
+      reason = dateReason(quote, text);
+    else if (key === "budget" && budgetReason(quote))
+      reason = budgetReason(quote);
     else if (p.partial) reason = "Only part of this decision is specified.";
     items.push({
       key,
@@ -224,8 +220,8 @@ export function verify(text: string, proposals: Proposal[]) {
 }
 export function local(text: string, template: Template) {
   const out: Item[] = [];
-  for (const match of text.matchAll(/[^.!?;\n]+(?:\?|(?=\.|!|;|\n|$))/g)) {
-    const line = match[0].trim();
+  for (const { start: offset, body } of sentences(text)) {
+    const line = body.replace(/[.!;]+$/, "");
     if (unsafe.test(line)) continue;
     for (const key of [...templates[template], "style" as Key]) {
       const regex = patterns[key]!;
@@ -244,8 +240,7 @@ export function local(text: string, template: Template) {
             ))
         )
           quote = line;
-        const start =
-          match.index + match[0].indexOf(line) + (quote === line ? 0 : m.index);
+        const start = offset + (quote === line ? 0 : m.index);
         out.push({
           key,
           quote,
