@@ -1,3 +1,4 @@
+import { AnalysisError } from "./errors";
 // Server imports only. Never return credentials to a client component.
 import { z } from "zod";
 
@@ -102,7 +103,8 @@ export async function ask(system: string, data: unknown) {
     await new Promise((resolve) => setTimeout(resolve, 350));
     res = await fetch(url, options);
   }
-  if (!res.ok) throw Error("Provider unavailable");
+  if (!res.ok)
+    throw new AnalysisError(res.status === 429 ? "rate_limited" : "busy");
   const raw = await res.json();
   const answer = adaption
     ? responseText(raw)

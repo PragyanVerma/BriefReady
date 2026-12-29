@@ -1,3 +1,4 @@
+import { AnalysisError } from "./errors";
 import { ask } from "./provider";
 export { ask };
 import { z } from "zod";
@@ -34,26 +35,31 @@ export async function analyze(text: string, template: Template) {
     .map((i, id) => ({ ...i, id }));
   if (!valid.length && items.length) throw Error("No evidence matched");
   if (!valid.length) return [];
-  const { checks } = check.parse(
-    await ask(
-      'Audit each quote against full context and its key. Return one check per id. explicit only for firm current facts entailed by quote and correctly categorized. excluded for clear negative scope. uncertain for vague, questions, conditional, contradicted or ambiguous evidence. irrelevant for history, superseded or unrelated text. partial true if the quoted fact itself is incomplete. A single requested page can itself be explicit. Give a short reason without personal data. Output {"checks":[{"id":0,"verdict":"explicit","partial":false,"reason":""}]}',
-      { text, items: valid },
-    ),
-  );
-  return verify(
-    text,
-    valid.map((i) => {
-      const hits = checks.filter((c) => c.id === i.id);
-      return {
-        ...i,
-        key: i.key as Key,
-        ...(hits.length === 1
-          ? hits[0]
-          : {
-              verdict: "uncertain" as const,
-              reason: "No unique context verdict.",
-            }),
-      };
-    }),
-  );
+  try {
+    const { checks } = check.parse(
+      await ask(
+        'Audit each quote against full context and its key. Return one check per id. explicit only for firm current facts entailed by quote and correctly categorized. excluded for clear negative scope. uncertain for vague, questions, conditional, contradicted or ambiguous evidence. irrelevant for history, superseded or unrelated text. partial true if the quoted fact itself is incomplete. A single requested page can itself be explicit. Give a short reason without personal data. Output {"checks":[{"id":0,"verdict":"explicit","partial":false,"reason":""}]}',
+        { text, items: valid },
+      ),
+    );
+    return verify(
+      text,
+      valid.map((i) => {
+        const hits = checks.filter((c) => c.id === i.id);
+        return {
+          ...i,
+          key: i.key as Key,
+          ...(hits.length === 1
+            ? hits[0]
+            : {
+                verdict: "uncertain" as const,
+                reason: "No unique context verdict.",
+              }),
+        };
+      }),
+    );
+  } catch (e) {
+    if (e instanceof AnalysisError) throw e;
+    throw new AnalysisError("context_failed");
+  }
 }

@@ -125,14 +125,15 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           body: JSON.stringify({ text: masked, template }),
           signal: AbortSignal.timeout(55000),
         });
-        if (res.status === 429) {
+        const result = await res.json();
+        if (!res.ok || result.ok === false) {
           setError(
-            "Too many requests. Wait a minute and try again, or use local rules.",
+            result.error?.message ||
+              "AI review failed. Your request is still here.",
           );
           return;
         }
-        if (!res.ok) throw Error();
-        rows = (await res.json()).items;
+        rows = result.items;
       } else rows = local(masked, template);
       const d = draft(masked, template, rows);
       setItems(rows);
@@ -140,7 +141,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
       setRead([]);
       setBrief(d.brief);
       setQuestions(d.questions);
-      setMode(useAI ? ai + " + rules" : "Local rules");
+      setMode(useAI ? ai + " + rules" : "Keyword help");
       setStep(1);
     } catch {
       setError(
@@ -255,7 +256,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
             ? "AI review sends the message, including any details you leave visible, to our server and " +
               (ai === "Claude" ? "Anthropic" : ai) +
               " for extraction and context review. Provider retention policies apply."
-            : "Local rules run in this browser. They look for English keywords and can miss context or mislabel requests."}{" "}
+            : "Keyword help runs in this browser. They look for English keywords and can miss context or mislabel requests."}{" "}
           This app does not save your messages. Refreshing clears the draft.
         </p>
       </dialog>
@@ -374,12 +375,22 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                   <LockKeyhole />
                   {ai
                     ? "Redact private details before sending to " + ai
-                    : "Local rules · Stays in your browser"}
+                    : "Keyword help · Stays in your browser"}
                 </small>
                 <button
+                  disabled={busy || !masked.replaceAll("█", "").trim()}
+                  onClick={() => run(false)}
+                >
+                  Keyword help
+                </button>
+                <button
+                  hidden={
+                    typeof window !== "undefined" &&
+                    window.location.protocol === "file:"
+                  }
                   className="primary"
                   disabled={busy || !masked.replaceAll("█", "").trim()}
-                  onClick={() => run(Boolean(ai))}
+                  onClick={() => run(true)}
                 >
                   {busy ? (
                     <>
@@ -388,21 +399,14 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                     </>
                   ) : (
                     <>
-                      {error && ai ? "Retry" : "Analyse request"}
+                      {error ? "Retry" : "Analyse request"}
                       <ArrowRight />
                     </>
                   )}
                 </button>
               </div>
             </section>
-            {error && (
-              <p role="alert">
-                {error}{" "}
-                {ai && (
-                  <button onClick={() => run(false)}>Use local rules</button>
-                )}
-              </p>
-            )}
+            {error && <p role="alert">{error} </p>}
             {!!ranges.length && (
               <p>Editing is paused until you undo all redactions.</p>
             )}
@@ -466,8 +470,8 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                 </h1>
                 <small>
                   {template} · {mode} ·{" "}
-                  {mode === "Local rules"
-                    ? "Keyword matches can miss context. Verify each item."
+                  {mode === "Keyword help"
+                    ? "Nothing is confirmed."
                     : "Check the wording before sharing."}
                 </small>
               </div>

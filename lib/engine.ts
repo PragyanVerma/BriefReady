@@ -195,7 +195,7 @@ export function verify(text: string, proposals: Proposal[]) {
   return items.sort((a, b) => a.start - b.start);
 }
 export function local(text: string, template: Template) {
-  const out: Proposal[] = [];
+  const out: Item[] = [];
   for (const match of text.matchAll(/[^.!?;\n]+(?:\?|(?=\.|!|;|\n|$))/g)) {
     const line = match[0].trim();
     if (unsafe.test(line)) continue;
@@ -216,29 +216,21 @@ export function local(text: string, template: Template) {
             ))
         )
           quote = line;
-        const uncertain =
-          (key === "type" &&
-            /not (?:a|an)|don't want|do not want/i.test(line)) ||
-          (excluded &&
-            (/\b(and|but|except|only|also)\b|,/i.test(line) ||
-              !["features", "pages", "deliverables"].includes(key))) ||
-          (["text", "images", "responsibilities", "hosting"].includes(key) &&
-            !patterns.responsibilities!.test(line) &&
-            !/will (write|host|buy|create)/i.test(line)) ||
-          (key === "deadline" &&
-            !/\d.{0,5}(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|days?|weeks?|months?)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d|\d[-/]\d/i.test(
-              line,
-            ));
+        const start =
+          match.index + match[0].indexOf(line) + (quote === line ? 0 : m.index);
         out.push({
           key,
           quote,
-          verdict: uncertain ? "uncertain" : excluded ? "excluded" : "explicit",
+          start,
+          end: start + quote.length,
+          status: "Unclear",
+          reason: "Found by keyword. Not checked for meaning.",
         });
         if (quote === line) break;
       }
     }
   }
-  return verify(text, out);
+  return out.sort((a, b) => a.start - b.start);
 }
 export function summarize(text: string, template: Template, items: Item[]) {
   const keys = [

@@ -25,7 +25,15 @@ const cases = [
   ["Add a menu page and a contact form.", "menu page", "Confirmed"],
 ];
 it.each(cases)("%s → %s %s", (text, quote, status) => {
-  expect(local(text, "Website")).toContainEqual(
+  const hint = local(text, "Website").find((r) => r.quote === quote)!;
+  expect(hint.status).toBe("Unclear");
+  const verdict =
+    status === "Excluded"
+      ? "excluded"
+      : status === "Confirmed"
+        ? "explicit"
+        : "uncertain";
+  expect(verify(text, [{ key: hint.key, quote, verdict }])).toContainEqual(
     expect.objectContaining({ quote, status }),
   );
 });
@@ -102,7 +110,12 @@ it("does not confuse maybe or marketing with a month", () => {
     "Website",
   );
   expect(rows.some((i) => i.key === "deadline")).toBe(false);
-  expect(local("Launch by May 12.", "Website")[0].status).toBe("Confirmed");
+  const text = "Launch by May 12.";
+  expect(local(text, "Website")[0].status).toBe("Unclear");
+  expect(
+    verify(text, [{ key: "deadline", quote: "May 12", verdict: "explicit" }])[0]
+      .status,
+  ).toBe("Confirmed");
 });
 it("flags both conflicting budgets", () => {
   const rows = local("Budget is ₹500. Budget is ₹900.", "General");
@@ -111,7 +124,18 @@ it("flags both conflicting budgets", () => {
 it("keeps optional items out of deliverables", () => {
   const text =
     "Need a website. Add a contact form. Maybe online ordering. No login.";
-  const { brief } = draft(text, "Website", local(text, "Website"));
+  expect(draft(text, "Website", local(text, "Website")).brief).not.toContain(
+    "☐",
+  );
+  const { brief } = draft(
+    text,
+    "Website",
+    verify(text, [
+      { key: "features", quote: "contact form", verdict: "explicit" },
+      { key: "features", quote: "online ordering", verdict: "uncertain" },
+      { key: "features", quote: "No login", verdict: "excluded" },
+    ]),
+  );
   expect(brief).toContain("☐ contact form");
   expect(brief).not.toContain("☐ online ordering");
   expect(brief).not.toContain("☐ login");
