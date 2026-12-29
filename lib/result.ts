@@ -42,7 +42,15 @@ export function assemble(
         : i.key === "style" && i.status === "Unclear"
           ? "vague-word"
           : "requirement",
-    value: i.quote,
+    value:
+      i.replaces &&
+      i.key === "pages" &&
+      i.quote.match(/^(?:actually\s+)?(?:make that\s+)?(\w+)$/i)
+        ? i.quote.split(/\s+/).at(-1) + " pages"
+        : i.quote
+            .replace(/^(?:a |an |maybe |perhaps )/i, "")
+            .replace(/^(?:add |include )/i, "")
+            .replace(/(^.)/, (m) => m.toUpperCase()) || i.quote,
     quote: i.quote,
     span: { start: i.start, end: i.end },
     status: i.status === "Unclear" ? "Unclear" : "Confirmed",
@@ -147,5 +155,6 @@ export function toItems(result: Success): Item[] {
           : "Confirmed",
     reason: f.reason,
     replaces: f.replaces,
+    question: result.questions.find((q) => q.findingIds.includes(f.id))?.text,
   }));
 }

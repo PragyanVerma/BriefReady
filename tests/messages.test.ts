@@ -282,3 +282,41 @@ it("does not hide an instruction embedded before a request", async () => {
   expect(r.confirmed.map((f) => f.quote)).toEqual(["poster"]);
   expect(r.passages[0].flag).toBe("Gives orders to the tool");
 });
+it.each([
+  ["Maybe online ordering too", "online ordering"],
+  ["Perhaps add search", "search"],
+])("keeps the qualifier in the source", async (full, short) => {
+  const r = await run("Website. " + full + ".", [
+    ["type", "Website"],
+    ["features", short],
+  ]);
+  expect(r.unclear[0].quote).toBe(full);
+  expect(r.unclear[0].reason).toContain(full.split(" ")[0]);
+});
+it.each([
+  "Should we add search for Anya?",
+  "Add search by 3 May?",
+  "Add search by friday?",
+  "Is search needed? When?",
+  "Can we charge two lakh?",
+  "Should we use paypal?",
+  "A".repeat(159) + "?",
+])("refuses unsupported follow ups: %s", async (question) => {
+  const r = await run("Website. Maybe search.", [
+    ["type", "Website"],
+    ["features", "Maybe search", "uncertain", undefined, question],
+  ]);
+  expect(r.questions.find((q) => q.decision === "features")?.text).not.toBe(
+    question,
+  );
+});
+it("allows a single grounded question", async () => {
+  const question = "Should search be available at launch?";
+  const r = await run("Website. Maybe search.", [
+    ["type", "Website"],
+    ["features", "Maybe search", "uncertain", undefined, question],
+  ]);
+  expect(r.questions.find((q) => q.decision === "features")?.text).toBe(
+    question,
+  );
+});

@@ -1,3 +1,4 @@
+import { safeQuestion } from "./text";
 import { unsupported, mostlyUnsupported } from "./text";
 import { locate, sentences, budgetReason, dateReason } from "./text";
 export const fields = {
@@ -34,6 +35,7 @@ export const fields = {
 export type Key = keyof typeof fields;
 export type Template = "Website" | "General";
 export type Item = {
+  question?: string;
   replaces?: import("./contract").Finding["replaces"];
   key: Key;
   quote: string;
@@ -43,6 +45,7 @@ export type Item = {
   reason: string;
 };
 export type Proposal = {
+  question?: string;
   sentence?: string;
   key: Key;
   quote: string;
@@ -162,7 +165,7 @@ export function verify(text: string, proposals: Proposal[]) {
   const items: Item[] = [];
   if (mostlyUnsupported(text)) return items;
   for (const p of proposals) {
-    const { quote, key } = p,
+    let { quote, key } = p,
       { start, ambiguous } = locate(text, quote, p.sentence),
       end = start + quote.length;
     if (
@@ -178,6 +181,24 @@ export function verify(text: string, proposals: Proposal[]) {
       !sentences(text).some((s) => s.start <= start && s.end >= end)
     )
       continue;
+    const own = clause(c, quote)
+      .trim()
+      .replace(/[.!;]+$/, "");
+    if (
+      !ambiguous &&
+      vague.test(own) &&
+      !vague.test(quote) &&
+      own.includes(quote)
+    ) {
+      const left = start - own.indexOf(quote);
+      if (text.slice(left, left + own.length) === own) {
+        start = left;
+        quote = own;
+        end = start + quote.length;
+      }
+    }
+    if (items.some((i) => i.key === key && i.start === start && i.end === end))
+      continue;
     let reason = "";
     if (unsupported(c))
       reason = "Part of this statement uses language we cannot verify.";
@@ -185,6 +206,10 @@ export function verify(text: string, proposals: Proposal[]) {
       reason =
         "The exact occurrence could not be verified. Check the source sentence.";
     else if (doubt(key, quote, c)) reason = doubt(key, quote, c);
+    else if (key === "deadline" && dateReason(quote, text))
+      reason = dateReason(quote, text);
+    else if (key === "budget" && budgetReason(quote))
+      reason = budgetReason(quote);
     else if (p.verdict === "uncertain")
       reason =
         p.reason || "The context does not establish a current commitment.";
@@ -196,10 +221,6 @@ export function verify(text: string, proposals: Proposal[]) {
       reason = "Check whether the client wants this excluded.";
     else if (p.verdict === "excluded" && !negative.test(c))
       reason = "Exclusion is not explicit.";
-    else if (key === "deadline" && dateReason(quote, text))
-      reason = dateReason(quote, text);
-    else if (key === "budget" && budgetReason(quote))
-      reason = budgetReason(quote);
     else if (p.partial) reason = "Only part of this decision is specified.";
     items.push({
       key,
@@ -212,6 +233,7 @@ export function verify(text: string, proposals: Proposal[]) {
           ? "Excluded"
           : "Confirmed",
       reason,
+      question: reason ? safeQuestion(p.question, text) : undefined,
     });
   }
   items.sort((a, b) => a.start - b.start);
@@ -345,29 +367,31 @@ export function summarize(text: string, template: Template, items: Item[]) {
             )
           ? 1
           : 2;
-      const example = uncertain[0]?.quote;
+      const sample = uncertain[0]?.quote;
+      const example =
+        sample && sample.length < 90 && !/[?\n]/.test(sample)
+          ? sample
+          : undefined;
       const staff =
         rows.some(
           (r) =>
             r.status === "Confirmed" &&
             /\b(?:staff|employees?|admins?)\b/i.test(r.quote),
         ) && /\b(?:log[ -]?in|sign[ -]?in)\b/i.test(text);
-      const question = staff
+      const standard = staff
         ? "What should staff be able to do after signing in?"
         : example && ["features", "other", "style"].includes(key)
           ? key === "features"
             ? "Should we include “" + example + "” at launch?"
             : key === "style"
-              ? "What does “" +
-                example +
-                "” look like to you? Could you share a reference?"
+              ? "What does “" + example + "” look like to you?"
               : "Could you clarify “" + example + "”?"
           : fields[key][1];
       return [
         {
           key,
           priority,
-          question,
+          question: uncertain[0]?.question ?? standard,
           missing: !rows.length || (partial && !uncertain.length),
         },
       ];

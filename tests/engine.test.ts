@@ -9,12 +9,22 @@ afterEach(() => {
 const cases = [
   ["Build a modern website quickly", "website", "Confirmed"],
   ["Build a modern website quickly", "quickly", "Unclear"],
-  ["Maybe online ordering too.", "online ordering", "Unclear"],
+  [
+    "Maybe online ordering too.",
+    "online ordering",
+    "Unclear",
+    "Maybe online ordering too",
+  ],
   ["No login needed.", "No login needed", "Excluded"],
   ["Our previous website had a chatbot.", "chatbot", "Unclear"],
   // A polite request can be explicit after context review. Keywords still confirm nothing.
   ["Could you add a contact form?", "contact form", "Confirmed"],
-  ["Include checkout if we have time.", "checkout", "Unclear"],
+  [
+    "Include checkout if we have time.",
+    "checkout",
+    "Unclear",
+    "Include checkout if we have time",
+  ],
   ["We need a blog. Actually remove the blog.", "blog", "Unclear"],
   ["Our budget is ₹40,000.", "Our budget is ₹40,000", "Confirmed"],
   ["Deadline is 12 January.", "Deadline is 12 January", "Confirmed"],
@@ -25,7 +35,7 @@ const cases = [
   ],
   ["Add a menu page and a contact form.", "menu page", "Confirmed"],
 ];
-it.each(cases)("%s → %s %s", (text, quote, status) => {
+it.each(cases)("%s → %s %s", (text, quote, status, evidence = quote) => {
   const hint = local(text, "Website").find((r) => r.quote === quote)!;
   expect(hint.status).toBe("Unclear");
   const verdict =
@@ -35,7 +45,7 @@ it.each(cases)("%s → %s %s", (text, quote, status) => {
         ? "explicit"
         : "uncertain";
   expect(verify(text, [{ key: hint.key, quote, verdict }])).toContainEqual(
-    expect.objectContaining({ quote, status }),
+    expect.objectContaining({ quote: evidence, status }),
   );
 });
 it("rejects invented evidence", () =>

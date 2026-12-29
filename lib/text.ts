@@ -128,3 +128,36 @@ export function mostlyUnsupported(text: string) {
     (mixed >= 3 && mixed / words.length >= 0.15)
   );
 }
+
+// Conservative vocabulary for connective words. New content words must come
+// from the message, even when the provider returns a plausible-sounding name.
+const neutral = new Set(
+  "who what when where which how why is are do does can could will would should we i you your the a an it this that these those to at in on for by of with or and if so also as be need needed want like include add confirm clarify please provide provide share available launch later before after date time deadline budget range currency price cost exact prefer have required ready supply choose use handle arrange".split(
+    " ",
+  ),
+);
+export function safeQuestion(q: string | undefined, text: string) {
+  const question = q?.trim();
+  if (
+    !question ||
+    question.length >= 160 ||
+    !/^([^?!.\n\r;:]+)\?$/.test(question)
+  )
+    return;
+  const words = (s: string) =>
+    s.match(/[\p{L}\p{M}]+|\d+(?:[./,-]\d+)*|[^\s]/gu) ?? [];
+  const known = new Set(words(text));
+  for (const [i, word] of words(question).entries()) {
+    if (["?", ",", "“", "”", "'", "’"].includes(word)) continue;
+    if (known.has(word)) continue;
+    if (
+      (i > 0 && word !== word.toLowerCase()) ||
+      !neutral.has(word.toLowerCase())
+    )
+      return;
+  }
+  // Do not recombine isolated numbers into dates or substitute another amount.
+  if (/\d/.test(question) && !text.includes(question.replace(/\?$/, "")))
+    return;
+  return question;
+}
