@@ -3,8 +3,14 @@ export function sentences(text: string) {
   let cursor = 0;
   function push(end: number) {
     const raw = text.slice(cursor, end),
-      body = raw.trim();
-    const start = cursor + raw.indexOf(body);
+      body = raw
+        .trim()
+        .replace(
+          /^\[\d{1,2}\/\d{1,2}(?:\/\d{2,4})?,\s*\d{1,2}:\d\d(?:\s*[ap]m)?\]\s*[^:\n]{1,80}:\s*/i,
+          "",
+        )
+        .trim();
+    const start = cursor + raw.lastIndexOf(body);
     if (body) parts.push({ start, end: start + body.length, body });
     cursor = end;
   }
@@ -83,4 +89,42 @@ export function locate(text: string, quote: string, sentence?: string) {
     return { start: start + at, ambiguous: body.indexOf(quote, at + 1) >= 0 };
   }
   return { start: first, ambiguous: true };
+}
+
+const mixedWords =
+  /\b(?:chahiye|chahie|nahi|nahin|jaldi|bhai|hai|karna|karo|mujhe|humko|hume|bana|banao|chahta|kaise|mat|hazaar|aur|dalna|liye|bhejna)\b/gi;
+// Conservative cues for short messages. The context pass also checks language.
+function foreignPhrase(body: string) {
+  return (
+    (body.match(
+      /\b(?:necesito|quiero|una|un|para|mi|tienda|sitio|quisiera|je|voudrais|mon|pour|besoin|magasin|ich|brauche|einen|eine|für|meine|preciso|uma|loja|meu|você|quero)\b/gi,
+    )?.length ?? 0) >= 3
+  );
+}
+export function unsupported(body: string) {
+  if (foreignPhrase(body)) return true;
+  const words = body.match(/[\p{L}\p{M}]+/gu) ?? [];
+  const foreign = words.filter((w) => !/^\p{Script=Latin}+$/u.test(w));
+  // Allow names following an English preposition.
+  if (
+    foreign.length === 1 &&
+    /\b(?:for|by|from|with|to|named)\s+[^\x00-\x7F]+/i.test(body) &&
+    !body.match(mixedWords)?.length
+  )
+    return false;
+  return (
+    foreign.length > 0 ||
+    (body.match(mixedWords)?.length ?? 0) >= 2 ||
+    /\b(?:nahi|nahin|chahiye)\b/i.test(body)
+  );
+}
+export function mostlyUnsupported(text: string) {
+  const words = text.match(/[\p{L}\p{M}]+/gu) ?? [];
+  const count = words.filter((w) => !/^\p{Script=Latin}+$/u.test(w)).length;
+  const mixed = text.match(mixedWords)?.length ?? 0;
+  return (
+    (foreignPhrase(text) && !/[.!?]\s+/.test(text)) ||
+    (count > 0 && count / words.length >= 0.5 && unsupported(text)) ||
+    (mixed >= 3 && mixed / words.length >= 0.15)
+  );
 }

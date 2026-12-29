@@ -34,11 +34,23 @@ try {
         return r.fulfill({
           status: 200,
           json: {
-            items: [
+            ok: true,
+            contract: "1.0",
+            mode: "ai",
+            template: "Website",
+            notices: [],
+            decisions: [],
+            questions: [],
+            passages: [],
+            rejected: [],
+            findings: [
               {
-                key: "features",
-                start,
-                end: start + 12,
+                id: "f1",
+                decision: "features",
+                kind: "requirement",
+                value: "Contact form",
+                replaces: null,
+                span: { start, end: start + 12 },
                 quote: "contact form",
                 reason: "",
                 status: "Confirmed",

@@ -1,4 +1,5 @@
 "use client";
+import { assemble, toItems } from "../lib/result";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
@@ -62,6 +63,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState("");
+  const [notices, setNotices] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]),
     [focus, setFocus] = useState<Item>(),
     [read, setRead] = useState<number[]>([]);
@@ -133,8 +135,12 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           );
           return;
         }
-        rows = result.items;
-      } else rows = local(masked, template);
+        rows = toItems(result);
+        setNotices(result.notices);
+      } else {
+        rows = local(masked, template);
+        setNotices(assemble(masked, template, rows, [], "keywords").notices);
+      }
       const d = draft(masked, template, rows);
       setItems(rows);
       setFocus(undefined);
@@ -469,6 +475,9 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                   {step === 1 ? "Review the request" : "Your project brief"}
                 </h1>
                 <small>
+                  {notices.map((n) => (
+                    <span key={n}>{n} </span>
+                  ))}
                   {template} · {mode} ·{" "}
                   {mode === "Keyword help"
                     ? "Nothing is confirmed."

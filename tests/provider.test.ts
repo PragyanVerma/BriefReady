@@ -44,11 +44,11 @@ it("passes only the configured credential and checks both Adaption responses", a
     }),
   );
   expect(res.status).toBe(200);
-  expect((await res.json()).items[0]).toMatchObject({
+  expect((await res.json()).findings[0]).toMatchObject({
     quote: "No login",
-    status: "Excluded",
-    start: 0,
-    end: 8,
+    status: "Confirmed",
+    kind: "exclusion",
+    span: { start: 0, end: 8 },
   });
   expect(fn).toHaveBeenCalledTimes(2);
   for (const [url, opts] of fn.mock.calls) {
@@ -104,20 +104,18 @@ it("retries one transient error without switching providers", async () => {
 });
 
 it("preserves the unstructured benchmark path without enabling memory or tools", async () => {
-  const fn = vi
-    .fn<typeof fetch>()
-    .mockResolvedValue(
-      Response.json({
-        status: "completed",
-        output: [
-          { type: "reasoning" },
-          {
-            type: "message",
-            content: [{ type: "output_text", text: '{"ok":true}' }],
-          },
-        ],
-      }),
-    );
+  const fn = vi.fn<typeof fetch>().mockResolvedValue(
+    Response.json({
+      status: "completed",
+      output: [
+        { type: "reasoning" },
+        {
+          type: "message",
+          content: [{ type: "output_text", text: '{"ok":true}' }],
+        },
+      ],
+    }),
+  );
   vi.stubGlobal("fetch", fn);
   expect(await ask("test", {})).toEqual({ ok: true });
   expect(fn.mock.calls[0][0]).toBe(

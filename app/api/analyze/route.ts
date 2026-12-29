@@ -1,3 +1,4 @@
+import { assemble } from "../../../lib/result";
 import { AnalysisError, fail } from "../../../lib/errors";
 import { detect } from "../../../lib/engine";
 import { provider } from "../../../lib/provider";
@@ -37,12 +38,11 @@ export async function POST(req: Request) {
   if (++rate.count > 6 || limits.size > 5000) return fail("rate_limited", 429);
   try {
     const { text, template } = parsed.data;
-    return Response.json(
-      {
-        ...(await review(text, template === "Auto" ? detect(text) : template)),
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    const selected = template === "Auto" ? detect(text) : template;
+    const { items, rejected } = await review(text, selected);
+    return Response.json(assemble(text, selected, items, rejected, "ai"), {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (e) {
     return fail(
       e instanceof AnalysisError

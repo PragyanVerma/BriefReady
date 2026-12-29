@@ -1,3 +1,4 @@
+import { unsupported, mostlyUnsupported } from "./text";
 import { locate, sentences, budgetReason, dateReason } from "./text";
 export const fields = {
   type: ["Project type", "What would you like us to create?"],
@@ -72,12 +73,21 @@ export const templates: Record<Template, Key[]> = {
     "audience",
   ],
 };
-export const detect = (s: string): Template =>
-  /\b(website|web site|site|webpage|landing page|web design|web pages?)s?\b/i.test(
-    s,
-  )
+export function detect(text: string): Template {
+  const cleaned = sentences(text)
+    .map((s) => s.body)
+    .filter(
+      (s) =>
+        !unsafe.test(s) && !/\b(?:old|previous|past)\s+(?:web)?site\b/i.test(s),
+    )
+    .join(" ");
+  const product = cleaned.match(
+    /\b(?:website|web site|webpage|landing page|web design|web pages?|online (?:store|shop)|e-commerce site|(?<!construction )site|poster|brochure|logo|video|flyer|menu card|mobile app|illustration|newsletter|animation|brand identity|podcast)s?\b/i,
+  );
+  return product && /^(?:web|landing|online|e-commerce|site)/i.test(product[0])
     ? "Website"
     : "General";
+}
 const patterns: Partial<Record<Key, RegExp>> = {
   type: /\b(?:web ?site|site|landing page|web ?app|mobile app|app|logo|video|poster|brand identity|brochure|pitch deck|illustration|newsletter|flyer|podcast|dashboard|animation|campaign|presentation|design system|photo shoot)s?\b/i,
   features:
@@ -150,6 +160,7 @@ function doubt(key: Key, quote: string, sentence: string) {
 }
 export function verify(text: string, proposals: Proposal[]) {
   const items: Item[] = [];
+  if (mostlyUnsupported(text)) return items;
   for (const p of proposals) {
     const { quote, key } = p,
       { start, ambiguous } = locate(text, quote, p.sentence),
@@ -162,8 +173,15 @@ export function verify(text: string, proposals: Proposal[]) {
     )
       continue;
     const c = context(text, start, end);
+    if (
+      unsafe.test(c) ||
+      !sentences(text).some((s) => s.start <= start && s.end >= end)
+    )
+      continue;
     let reason = "";
-    if (ambiguous)
+    if (unsupported(c))
+      reason = "Part of this statement uses language we cannot verify.";
+    else if (ambiguous)
       reason =
         "The exact occurrence could not be verified. Check the source sentence.";
     else if (doubt(key, quote, c)) reason = doubt(key, quote, c);
@@ -225,7 +243,7 @@ export function verify(text: string, proposals: Proposal[]) {
     const bridge = text.slice(old.end, current.start);
     if (
       bridge.length > 80 ||
-      /[.!?].+[.!?]/.test(bridge) ||
+      sentences(bridge).length > 2 ||
       !correction.test(bridge + " " + current.quote)
     )
       continue;
@@ -262,6 +280,7 @@ export function verify(text: string, proposals: Proposal[]) {
 }
 export function local(text: string, template: Template) {
   const out: Item[] = [];
+  if (mostlyUnsupported(text)) return out;
   for (const { start: offset, body } of sentences(text)) {
     const line = body.replace(/[.!;]+$/, "");
     if (unsafe.test(line)) continue;
@@ -327,8 +346,15 @@ export function summarize(text: string, template: Template, items: Item[]) {
           ? 1
           : 2;
       const example = uncertain[0]?.quote;
-      const question =
-        example && ["features", "other", "style"].includes(key)
+      const staff =
+        rows.some(
+          (r) =>
+            r.status === "Confirmed" &&
+            /\b(?:staff|employees?|admins?)\b/i.test(r.quote),
+        ) && /\b(?:log[ -]?in|sign[ -]?in)\b/i.test(text);
+      const question = staff
+        ? "What should staff be able to do after signing in?"
+        : example && ["features", "other", "style"].includes(key)
           ? key === "features"
             ? "Should we include “" + example + "” at launch?"
             : key === "style"
@@ -337,27 +363,29 @@ export function summarize(text: string, template: Template, items: Item[]) {
                 "” look like to you? Could you share a reference?"
               : "Could you clarify “" + example + "”?"
           : fields[key][1];
-      return [{ key, priority, question, missing: !rows.length }];
+      return [
+        {
+          key,
+          priority,
+          question,
+          missing: !rows.length || (partial && !uncertain.length),
+        },
+      ];
     })
     .sort((a, b) => a.priority - b.priority);
-  const unused: string[] = [];
-  let pos = 0;
-  function gap(to: number) {
-    const s = text.slice(pos, to).replace(/^[\s.,!;:?]+|[\s.,!;:?]+$/g, "");
-    if (
-      s &&
-      !/^(hi|hey|hello|and|a|an|the|too|and a|please|with|a modern|it should have a)$/i.test(
-        s,
-      )
+  const unused = sentences(text)
+    .filter(
+      (s) =>
+        useful(s.body) &&
+        !items.some((i) => i.start >= s.start && i.end <= s.end),
     )
-      unused.push(s);
-  }
-  for (const i of items) {
-    if (i.start > pos) gap(i.start);
-    pos = Math.max(pos, i.end);
-  }
-  gap(text.length);
+    .map((s) => s.body);
   return { open, unused };
+}
+export function useful(body: string) {
+  return !/^(?:hi|hey|hello|thank you|thanks|and|but|or|also|please)[\s,;.!?]*$/i.test(
+    body,
+  );
 }
 export function draft(text: string, template: Template, items: Item[]) {
   const { open } = summarize(text, template, items);
@@ -401,7 +429,7 @@ export function draft(text: string, template: Template, items: Item[]) {
           : "None flagged"),
     ].join("\n\n"),
     questions: open
-      .slice(0, 5)
+      .slice(0, items.some((i) => i.key === "type") ? 5 : 1)
       .map((o, i) => i + 1 + ". " + o.question)
       .join("\n"),
   };
