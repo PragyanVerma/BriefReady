@@ -45,7 +45,7 @@ export function Editor({
               <div className="between">
                 <h3>{section}</h3>
                 <button
-                  aria-label={"Add to " + section}
+                  aria-label={"Add line · " + section}
                   onClick={() => {
                     const id = crypto.randomUUID();
                     setFresh(id);

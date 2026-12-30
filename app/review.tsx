@@ -31,8 +31,12 @@ export function Review({
   edit: () => void;
 }) {
   const [focus, select] = useState<Span>();
+  const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState("");
   const { result, text } = doc;
+  const additions = doc.lines.filter(
+    (l) => l.source === "user" && l.text.trim(),
+  );
   const open = result.decisions.filter((d) => d.status !== "Confirmed");
   const passages = result.passages.map((p) => ({
     ...p,
@@ -67,22 +71,31 @@ export function Review({
     <>
       <Summary result={result} />
       <div className="split">
-        <aside>
+        <aside tabIndex={0} aria-label="Source and open decisions">
           <Evidence doc={doc} focus={focus} />
           <section>
-            <h2>Open decisions · {open.length}</h2>
-            {open.map((d) => (
-              <div className="line" key={d.key}>
-                <div className="between">
-                  <b>{fields[d.key][0]}</b>
-                  <small>{d.status}</small>
+            <button
+              className="decisionToggle"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              Open decisions · {open.length} <ChevronRight />
+            </button>
+            <div className={expanded ? "" : "collapsed"}>
+              <h2 className="desktopTitle">Open decisions · {open.length}</h2>
+              {open.map((d) => (
+                <div className="line" key={d.key}>
+                  <div className="between">
+                    <b>{fields[d.key][0]}</b>
+                    <small>{d.status}</small>
+                  </div>
+                  <small>
+                    {d.priority}
+                    {d.note && " · " + d.note}
+                  </small>
                 </div>
-                <small>
-                  {d.priority}
-                  {d.note && " · " + d.note}
-                </small>
-              </div>
-            ))}
+              ))}
+            </div>
           </section>
         </aside>
         <div>
@@ -103,6 +116,7 @@ export function Review({
                     <div className="finding" key={f.id}>
                       <button
                         className={"row " + (active ? "active" : "")}
+                        aria-pressed={active}
                         onClick={() => select(f.span)}
                       >
                         <span>
@@ -239,6 +253,19 @@ export function Review({
               </details>
             )}
           </section>
+          {!!additions.length && (
+            <section>
+              <h2>Your additions</h2>
+              {additions.map((l) => (
+                <div className="line" key={l.id}>
+                  <b>{l.text}</b>
+                  <small className="block">
+                    {l.section} · {attribution(l, doc)}
+                  </small>
+                </div>
+              ))}
+            </section>
+          )}
           <button className="primary" onClick={edit}>
             Edit brief <ArrowRight />
           </button>

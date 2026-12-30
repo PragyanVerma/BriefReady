@@ -64,6 +64,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     [initial, setInitial] = useState<Draft>(),
     [copied, setCopied] = useState(""),
     [selection, select] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLTextAreaElement>(null),
     help = useRef<HTMLDialogElement>(null);
   const masked = ranges.reduce(
@@ -87,6 +88,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const brief = doc ? formatBrief(doc) : "",
     questions = doc?.questions ?? "";
   useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     setCopied("");
   }, [step]);
@@ -255,7 +257,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           </div>
         </div>
       </header>
-      <dialog ref={help}>
+      <dialog ref={help} aria-label="How it works">
         <button
           className="float-right"
           aria-label="Close"
@@ -288,9 +290,25 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
         </p>
       </dialog>
       <main className={step ? "wide" : ""}>
-        <nav>
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {busy
+            ? "Analysing"
+            : step === 1 && doc
+              ? "Review ready. " +
+                doc.result.findings.length +
+                " findings. " +
+                doc.result.decisions.filter((d) => d.status !== "Confirmed")
+                  .length +
+                " open decisions."
+              : steps[step]}
+        </div>
+        <nav aria-label="Progress">
           {steps.map((s, i) => (
-            <div key={s} className={i <= step ? "on" : ""}>
+            <div
+              key={s}
+              aria-current={i === step ? "step" : undefined}
+              className={i <= step ? "on" : ""}
+            >
               <span>{i < step ? <Check /> : i + 1}</span>
               {s}
             </div>
@@ -319,7 +337,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
         )}
         {!step ? (
           <div className="intro">
-            <h1>
+            <h1 ref={heading} tabIndex={-1}>
               From client message
               <br />
               to <em>clear project brief.</em>
@@ -513,7 +531,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                   <ArrowLeft />
                   {step === 1 ? "Edit request" : "Review evidence"}
                 </button>
-                <h1>
+                <h1 ref={heading} tabIndex={-1}>
                   {step === 1 ? "Review the request" : "Your project brief"}
                 </h1>
                 {doc && (

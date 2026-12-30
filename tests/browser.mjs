@@ -15,6 +15,35 @@ try {
     await page.waitForTimeout(650);
     const btn = (name) => page.getByRole("button", { name }).first().click();
     async function shot(n) {
+      if (!(await page.evaluate(() => !!window.axe)))
+        await page.addScriptTag({ path: "node_modules/axe-core/axe.min.js" });
+      await page.mouse.move(0, 0);
+      const violations = await page.evaluate(async () =>
+        (await window.axe.run()).violations.map((v) => [
+          v.id,
+          v.nodes.slice(0, 4).map((node) => node.target),
+        ]),
+      );
+      console.log(
+        width,
+        "screen",
+        n,
+        "axe violations",
+        JSON.stringify(violations),
+      );
+      assert.deepEqual(violations, []);
+      assert.equal(await page.locator('[aria-current="step"]').count(), 1);
+      if (width === 375) {
+        const short = await page
+          .locator("button:visible, select:visible, .tick")
+          .evaluateAll((els) =>
+            els
+              .filter((el) => el.getBoundingClientRect().height < 44)
+              .map((el) => el.className),
+          );
+        assert.deepEqual(short, []);
+      }
+
       await page.waitForTimeout(160);
       assert(
         await page.evaluate(
@@ -71,6 +100,15 @@ try {
       await page.getByText(/Unverified extra/).waitFor();
     } else
       await page.getByText(/Keyword help only. Nothing is confirmed/).waitFor();
+    assert.equal(
+      await page.evaluate(() => document.activeElement.tagName),
+      "H1",
+    );
+    assert(
+      (
+        await page.locator('[aria-live="polite"]').first().textContent()
+      ).includes("finding"),
+    );
     await shot(1);
     await page.getByText(/blockers? open/).waitFor();
     assert.equal(await page.locator(".legend span").count(), 3);
@@ -88,13 +126,27 @@ try {
         "dotted",
       );
 
+    const target = page
+      .locator(".finding .row")
+      .filter({ hasText: /contact form/i })
+      .first();
+    await target.focus();
+    await target.press("Enter");
+    assert.equal(await target.getAttribute("aria-pressed"), "true");
+    if (width === 375)
+      assert(
+        await target.evaluate((el) => {
+          const b = el.getBoundingClientRect();
+          return b.bottom > 0 && b.top < innerHeight;
+        }),
+      );
     await btn(/contact form/i);
     assert.equal(await page.locator("mark").textContent(), "contact form");
     await btn("Edit brief");
     const editor = page.getByLabel("Deliverables line 1", { exact: true });
     if (process.env.CHECK_AI !== "1") {
       assert.equal(await page.getByRole("checkbox").count(), 0);
-      await btn("Add to Deliverables");
+      await btn("Add line · Deliverables");
       await editor.fill("contact form");
     }
     assert.equal(await editor.inputValue(), "contact form");
@@ -110,7 +162,7 @@ try {
       "☑ Revised brief [" +
       (process.env.CHECK_AI === "1" ? "Edited by you" : "Added by you") +
       " · Checked by you]";
-    await btn("Add to Deliverables");
+    await btn("Add line · Deliverables");
     await page
       .getByLabel("Deliverables line 2", { exact: true })
       .fill("Online store");
@@ -149,6 +201,8 @@ try {
       null,
     );
     await page.goBack();
+    await page.getByText("Your additions").waitFor();
+    await page.getByText("Online store", { exact: true }).waitFor();
     await page.getByText("Original request").waitFor();
     await page.goForward();
     assert.equal(await editor.inputValue(), "Revised brief");
@@ -230,6 +284,15 @@ try {
       }
       await btn("Keyword help");
       await page.getByText("Original request").waitFor();
+      page.once("dialog", (d) => d.accept());
+      await btn("Keep a copy in this tab");
+      await page.waitForFunction(
+        () => !!sessionStorage.getItem("briefready:v1"),
+      );
+      const copy = await page.evaluate(() =>
+        sessionStorage.getItem("briefready:v1"),
+      );
+      assert(copy.includes("██████. A website.") && !copy.includes("Secret"));
     }
     page.once("dialog", (d) => d.accept());
     await btn("New brief");

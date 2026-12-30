@@ -676,3 +676,120 @@ dialog p,
 .notices li {
   font-size: 13px;
 }
+nav,
+nav span {
+  color: #52645e;
+}
+h1:focus {
+  outline: none;
+}
+button,
+summary,
+select {
+  min-height: 28px;
+}
+.decisionToggle {
+  display: none;
+}
+button:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+input:focus-visible {
+  outline-color: var(--main);
+}
+.row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.editor .between {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  button,
+  select,
+  summary,
+  .tick,
+  .icon {
+    min-height: 44px;
+  }
+  .tick,
+  .icon {
+    width: 44px;
+  }
+  .decisionToggle {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .decisionToggle[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  .collapsed,
+  .desktopTitle {
+    display: none;
+  }
+  .totals {
+    font-size: 11px;
+  }
+  .totals b {
+    flex-basis: 100%;
+  }
+  .summary {
+    padding: 14px 16px;
+  }
+  .heading {
+    margin: 18px 0;
+  }
+  .heading > .primary {
+    width: 100%;
+  }
+  .controls {
+    gap: 9px;
+  }
+  .controls select {
+    padding: 6px;
+  }
+  .storage {
+    gap: 0 10px;
+  }
+  .legend {
+    gap: 11px;
+  }
+  .entry textarea {
+    font-size: 16px;
+  }
+  .bar button {
+    min-width: 44px;
+  }
+  .bar .flex {
+    gap: 6px;
+  }
+  .bar {
+    padding: 0 12px;
+  }
+  .brand {
+    gap: 5px;
+  }
+  .brand span {
+    width: 26px;
+    height: 26px;
+  }
+  .samples button {
+    min-height: 44px;
+  }
+  .between {
+    flex-wrap: wrap;
+  }
+  .row.active {
+    border-left: 3px solid var(--main);
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
