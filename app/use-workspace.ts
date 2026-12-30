@@ -1,3 +1,4 @@
+import { recoverDraft } from "../lib/review";
 import { useState, useEffect } from "react";
 import type { Draft } from "../lib/brief";
 
@@ -25,7 +26,7 @@ export function useWorkspace(
           data.initial?.text === data.doc.text &&
           Array.isArray(data.doc.lines)
         ) {
-          onRestore(data);
+          onRestore({ ...data, doc: recoverDraft(data.doc) });
           setSaved(true);
         }
       }

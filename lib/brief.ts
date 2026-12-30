@@ -29,20 +29,37 @@ export function newLine(id: string, section: Section): BriefLine {
     findingIds: [],
   };
 }
-export function editLine(line: BriefLine, text: string): BriefLine {
+// A user-added row has no client quote of its own. Its linked finding
+// still holds the literal passage and offsets from the masked request.
+export function evidenceQuote(line: BriefLine, doc?: Draft) {
+  return (
+    line.quote ??
+    doc?.result.findings.find((f) => line.findingIds.includes(f.id))?.quote ??
+    null
+  );
+}
+export function editLine(
+  line: BriefLine,
+  text: string,
+  doc?: Draft,
+): BriefLine {
+  const original = evidenceQuote(line, doc);
   return {
     ...line,
     text,
-    edited: line.source === "client" && text !== line.quote,
+    edited: original !== null && text !== original,
   };
 }
 export function attribution(line: BriefLine, doc?: Draft) {
   return [
-    line.source === "user"
-      ? "Added by you"
-      : line.edited
-        ? "Edited by you"
-        : "Client's words",
+    line.source === "user" ? "Added by you" : "",
+    line.edited
+      ? "Edited by you"
+      : line.source === "client"
+        ? line.text === line.quote
+          ? "Client's words"
+          : "Combined from client wording"
+        : "",
     doc?.originals[line.id] ? "Label set by you" : "",
     line.checkedByUser ? "Checked by you" : "",
   ]

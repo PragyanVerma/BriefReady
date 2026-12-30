@@ -57,7 +57,13 @@ function revise(doc: Draft, findings: Finding[], removed?: Finding): Draft {
   };
 }
 export function removeLine(doc: Draft, id: string): Draft {
-  const without = { ...doc, lines: doc.lines.filter((l) => l.id !== id) };
+  const originals = { ...doc.originals };
+  delete originals[id];
+  const without = {
+    ...doc,
+    originals,
+    lines: doc.lines.filter((l) => l.id !== id),
+  };
   const f = doc.result.findings.find((f) => f.id === id);
   return f
     ? revise(
@@ -67,9 +73,13 @@ export function removeLine(doc: Draft, id: string): Draft {
       )
     : without;
 }
+export function isOriginalExclusion(doc: Draft, f: Finding) {
+  return (doc.originals[f.id] ?? f).kind === "exclusion";
+}
 export function changeFinding(doc: Draft, id: string, next: Label): Draft {
   const f = doc.result.findings.find((f) => f.id === id);
   if (!f || label(f) === next) return doc;
+  if (next === "Confirmed" && isOriginalExclusion(doc, f)) return doc;
   const original = doc.originals[id] ?? f;
   const changed: Finding =
     next === label(original)
@@ -109,6 +119,31 @@ export const states: Passage["state"][] = [
   "Dismissed",
   "Not reviewed yet",
 ];
+// The pre-fix tab format used this same stable id but marked the line
+// as client-supplied. Repair only those rows when loading an existing tab.
+export function isPassageFinding(id: string) {
+  return id.startsWith("used-");
+}
+export function recoverDraft(doc: Draft): Draft {
+  const lines = doc.lines.map((l) =>
+    isPassageFinding(l.id) && l.source === "client"
+      ? { ...l, source: "user" as const, quote: null }
+      : l,
+  );
+  const originals = Object.fromEntries(
+    Object.entries(doc.originals).filter(([id]) =>
+      lines.some((l) => l.id === id),
+    ),
+  );
+  let recovered = { ...doc, lines, originals };
+  // Earlier versions allowed promoting a verified exclusion to a task.
+  for (const f of doc.result.findings) {
+    if (originals[f.id]?.kind === "exclusion" && label(f) === "Confirmed") {
+      recovered = changeFinding(recovered, f.id, "Not included");
+    }
+  }
+  return recovered;
+}
 export type Action = "Mark read" | "Dismiss" | "Use it" | "Reopen";
 export function passageAction(doc: Draft, id: string, action: Action): Draft {
   const p = doc.result.passages.find((p) => p.id === id);
@@ -156,8 +191,6 @@ export function passageAction(doc: Draft, id: string, action: Action): Draft {
       ...doc.lines,
       {
         ...newLine(key, "To be confirmed"),
-        source: "client",
-        quote,
         text: quote,
         findingIds: [key],
       },

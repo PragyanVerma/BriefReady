@@ -1,5 +1,5 @@
 import type { Finding, Span } from "./contract";
-import { overlaps } from "./review";
+import { overlaps, isPassageFinding } from "./review";
 
 // Always slice the masked request. Overlapping evidence must never duplicate
 // text or move offsets. Show uncertainty first if two labels overlap.
@@ -14,7 +14,12 @@ export function parts(range: Span, findings: Finding[]) {
   return cuts.slice(1).map((end, i) => {
     const start = cuts[i];
     const covering = evidence.filter((f) => overlaps(f.span, { start, end }));
-    const state = covering.some((f) => f.status === "Unclear")
+    // A whole passage chosen by the reviewer supplies context only where
+    // no more specific extracted finding already covers the same words.
+    const extracted = covering.filter((f) => !isPassageFinding(f.id));
+    const state = (extracted.length ? extracted : covering).some(
+      (f) => f.status === "Unclear",
+    )
       ? "Unclear"
       : covering.length
         ? "Confirmed"

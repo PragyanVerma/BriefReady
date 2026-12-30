@@ -1,3 +1,4 @@
+import { checkAttribution } from "./attribution.mjs";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -376,6 +377,8 @@ try {
       null,
     );
     assert.deepEqual(errors, []);
+    if (!process.env.APP_URL?.startsWith("file:"))
+      await checkAttribution(browser, width);
     console.log("Passed at " + width + "px");
   }
 } finally {

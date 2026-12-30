@@ -14,6 +14,7 @@ import { type Draft, editLine, attribution } from "../lib/brief";
 import type { Span } from "../lib/contract";
 import {
   changeFinding,
+  isOriginalExclusion,
   label,
   passageAction,
   removeLine,
@@ -35,7 +36,7 @@ export function Review({
   const [editing, setEditing] = useState("");
   const { result, text } = doc;
   const additions = doc.lines.filter(
-    (l) => l.source === "user" && l.text.trim(),
+    (l) => l.source === "user" && !l.findingIds.length && l.text.trim(),
   );
   const open = result.decisions.filter((d) => d.status !== "Confirmed");
   const passages = result.passages.map((p) => ({
@@ -129,7 +130,7 @@ export function Review({
                             }
                           </b>
                           <span className="block my-1">“{f.quote}”</span>
-                          {line.text !== line.quote && (
+                          {line.text !== f.quote && (
                             <strong className="block">{line.text}</strong>
                           )}
                           <small>{attribution(line, doc)}</small>
@@ -153,7 +154,9 @@ export function Review({
                             update({
                               ...doc,
                               lines: doc.lines.map((l) =>
-                                l === line ? editLine(l, e.target.value) : l,
+                                l === line
+                                  ? editLine(l, e.target.value, doc)
+                                  : l,
                               ),
                             })
                           }
@@ -169,7 +172,9 @@ export function Review({
                             )
                           }
                         >
-                          <option>Confirmed</option>
+                          <option disabled={isOriginalExclusion(doc, f)}>
+                            Confirmed
+                          </option>
                           <option>Unclear</option>
                           <option>Not included</option>
                         </select>

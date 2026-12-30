@@ -5,6 +5,7 @@ import {
   type Draft,
   sections,
   editLine,
+  evidenceQuote,
   attribution,
   newLine,
   gaps,
@@ -59,47 +60,54 @@ export function Editor({
                   Add line
                 </button>
               </div>
-              {rows.map((l, i) => (
-                <div className="entry" key={l.id}>
-                  {section === "Deliverables" && (
-                    <label className="tick">
-                      <input
-                        type="checkbox"
-                        checked={l.checkedByUser}
-                        aria-label={l.text || "New deliverable"}
+              {rows.map((l, i) => {
+                const quote = evidenceQuote(l, doc);
+                return (
+                  <div className="entry" key={l.id}>
+                    {section === "Deliverables" && (
+                      <label className="tick">
+                        <input
+                          type="checkbox"
+                          checked={l.checkedByUser}
+                          aria-label={l.text || "New deliverable"}
+                          onChange={(e) =>
+                            replace({ ...l, checkedByUser: e.target.checked })
+                          }
+                        />
+                      </label>
+                    )}
+                    <div className="grow min-w-0">
+                      <textarea
+                        rows={1}
+                        autoFocus={l.id === fresh}
+                        placeholder="Type a line…"
+                        aria-label={section + " line " + (i + 1)}
+                        value={l.text}
                         onChange={(e) =>
-                          replace({ ...l, checkedByUser: e.target.checked })
+                          replace(
+                            editLine(
+                              l,
+                              e.target.value.replace(/[\r\n]+/g, " "),
+                              doc,
+                            ),
+                          )
                         }
                       />
-                    </label>
-                  )}
-                  <div className="grow min-w-0">
-                    <textarea
-                      rows={1}
-                      autoFocus={l.id === fresh}
-                      placeholder="Type a line…"
-                      aria-label={section + " line " + (i + 1)}
-                      value={l.text}
-                      onChange={(e) =>
-                        replace(
-                          editLine(l, e.target.value.replace(/[\r\n]+/g, " ")),
-                        )
-                      }
-                    />
-                    <small>{attribution(l, doc)}</small>
-                    {l.quote && l.quote !== l.text && (
-                      <small className="block">Original · “{l.quote}”</small>
-                    )}
+                      <small>{attribution(l, doc)}</small>
+                      {quote && quote !== l.text && (
+                        <small className="block">Original · “{quote}”</small>
+                      )}
+                    </div>
+                    <button
+                      className="icon"
+                      aria-label={"Remove " + section + " line " + (i + 1)}
+                      onClick={() => update(removeLine(doc, l.id))}
+                    >
+                      <Trash2 />
+                    </button>
                   </div>
-                  <button
-                    className="icon"
-                    aria-label={"Remove " + section + " line " + (i + 1)}
-                    onClick={() => update(removeLine(doc, l.id))}
-                  >
-                    <Trash2 />
-                  </button>
-                </div>
-              ))}
+                );
+              })}
               {section === "To be confirmed" &&
                 gaps(doc.result).map((label) => (
                   <div key={label} className="line">
