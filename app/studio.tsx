@@ -1,5 +1,14 @@
 "use client";
-import { assemble, toItems } from "../lib/result";
+import { useWorkspace } from "./use-workspace";
+import { Editor } from "./editor";
+import {
+  createDraft,
+  formatBrief,
+  type Draft,
+  type Result,
+} from "../lib/brief";
+import { Review } from "./review";
+import { assemble } from "../lib/result";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
@@ -8,7 +17,6 @@ import {
   Copy,
   FileCheck2,
   CircleHelp,
-  ShieldCheck,
   ScanLine,
   MessageSquareText,
   Clipboard,
@@ -20,22 +28,11 @@ import {
   Undo2,
   Download,
   Plus,
-  ChevronRight,
-  CircleCheck,
-  TriangleAlert,
   CircleDashed,
   LoaderCircle,
   EyeOff,
 } from "lucide-react";
-import {
-  fields,
-  detect,
-  local,
-  summarize,
-  draft,
-  type Item,
-  type Template,
-} from "../lib/engine";
+import { detect, local, type Template } from "../lib/engine";
 
 const examples = [
   {
@@ -59,47 +56,53 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const [text, setText] = useState(""),
     [ranges, setRanges] = useState<[number, number][]>([]),
     [type, setType] = useState<Template | "Auto">("Auto");
-  const [step, setStep] = useState(0),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState("");
-  const [notices, setNotices] = useState<string[]>([]);
-  const [items, setItems] = useState<Item[]>([]),
-    [focus, setFocus] = useState<Item>(),
-    [read, setRead] = useState<number[]>([]);
-  const [brief, setBrief] = useState(""),
-    [questions, setQuestions] = useState(""),
+
+  const [doc, setDoc] = useState<Draft>(),
+    [initial, setInitial] = useState<Draft>(),
     [copied, setCopied] = useState(""),
     [selection, select] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLTextAreaElement>(null),
-    help = useRef<HTMLDialogElement>(null),
-    highlight = useRef<HTMLElement>(null);
+    help = useRef<HTMLDialogElement>(null);
   const masked = ranges.reduce(
     (s, [a, b]) => s.slice(0, a) + "█".repeat(b - a) + s.slice(b),
     text,
   );
   const template = type === "Auto" ? detect(masked) : type;
-  const { open, unused, missing } = summarize(masked, template, items);
-  const original = draft(masked, template, items);
-  const changed = brief !== original.brief || questions !== original.questions;
+  const { step, go, saved, toggle, problem, clear, forget } = useWorkspace(
+    !!text || !!doc,
+    (data) => {
+      setDoc(data.doc);
+      setInitial(data.initial);
+      setMode(data.mode);
+
+      setText(data.doc.text);
+      setType(data.doc.result.template === "Website" ? "Website" : "General");
+    },
+    doc && initial ? { doc, initial, mode } : undefined,
+  );
+  const changed = JSON.stringify(doc) !== JSON.stringify(initial);
+  const brief = doc ? formatBrief(doc) : "",
+    questions = doc?.questions ?? "";
   useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     setCopied("");
   }, [step]);
-  useEffect(() => {
-    highlight.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [focus]);
   function reset() {
-    if (text && !confirm("Clear this request and all edits?")) return;
+    if ((text || doc) && !confirm("Clear this request and all edits?")) return;
     setText("");
     setRanges([]);
     setType("Auto");
-    setStep(0);
+    clear();
     setError("");
     setMode("");
-    setItems([]);
-    setBrief("");
-    setQuestions("");
+
+    setDoc(undefined);
+    setInitial(undefined);
     select(false);
   }
   function update(s: string) {
@@ -119,7 +122,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     setBusy(true);
     setError("");
     try {
-      let rows: Item[];
+      let result: Result;
       if (useAI) {
         const res = await fetch("/api/analyze", {
           method: "POST",
@@ -127,31 +130,50 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           body: JSON.stringify({ text: masked, template }),
           signal: AbortSignal.timeout(55000),
         });
-        const result = await res.json();
-        if (!res.ok || result.ok === false) {
+        const data = await res.json();
+        if (
+          !res.ok ||
+          !data?.ok ||
+          data.contract !== "1.0" ||
+          data.mode !== "ai" ||
+          ![
+            "findings",
+            "decisions",
+            "passages",
+            "questions",
+            "rejected",
+            "notices",
+          ].every((k) => Array.isArray(data[k]))
+        ) {
           setError(
-            result.error?.message ||
+            data?.error?.message ||
               "AI review failed. Your request is still here.",
           );
           return;
         }
-        rows = toItems(result);
-        setNotices(result.notices);
-      } else {
-        rows = local(masked, template);
-        setNotices(assemble(masked, template, rows, [], "keywords").notices);
-      }
-      const d = draft(masked, template, rows);
-      setItems(rows);
-      setFocus(undefined);
-      setRead([]);
-      setBrief(d.brief);
-      setQuestions(d.questions);
+        result = data;
+      } else
+        result = assemble(
+          masked,
+          template,
+          local(masked, template),
+          [],
+          "keywords",
+        );
+
+      const next = createDraft(masked, result);
+      if (saved) forget();
+      setDoc(next);
+      setInitial(next);
       setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
-      setStep(1);
-    } catch {
+      go(1);
+    } catch (e) {
       setError(
-        "AI review failed. Your message is still here. Retry or choose Keyword help.",
+        e instanceof Error && e.name === "TimeoutError"
+          ? "AI review timed out. Your request is still here. Please retry."
+          : e instanceof SyntaxError
+            ? "The server returned an unreadable response. Your request is still here. Please retry."
+            : "The review could not finish. Your request is still here. Retry or choose Keyword help.",
       );
     } finally {
       setBusy(false);
@@ -222,7 +244,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
             BriefReady
           </div>
           <div className="flex gap-4">
-            {step > 0 && (
+            {doc && (
               <button disabled={busy} onClick={reset}>
                 <Plus />
                 New brief
@@ -235,7 +257,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           </div>
         </div>
       </header>
-      <dialog ref={help}>
+      <dialog ref={help} aria-label="How it works">
         <button
           className="float-right"
           aria-label="Close"
@@ -263,21 +285,59 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
               (ai === "Claude" ? "Anthropic" : ai) +
               " for extraction and context review. Provider retention policies apply."
             : "Keyword help runs in this browser. It flags possible matches and confirms nothing."}{" "}
-          This app does not save your messages. Refreshing clears the draft.
+          Drafts stay in memory unless you opt into a tab copy. New brief clears
+          it.
         </p>
       </dialog>
       <main className={step ? "wide" : ""}>
-        <nav>
+        <div className="sr-only" aria-live="polite" aria-atomic="true">
+          {busy
+            ? "Analysing"
+            : step === 1 && doc
+              ? "Review ready. " +
+                doc.result.findings.length +
+                " findings. " +
+                doc.result.decisions.filter((d) => d.status !== "Confirmed")
+                  .length +
+                " open decisions."
+              : steps[step]}
+        </div>
+        <nav aria-label="Progress">
           {steps.map((s, i) => (
-            <div key={s} className={i <= step ? "on" : ""}>
+            <div
+              key={s}
+              aria-current={i === step ? "step" : undefined}
+              className={i <= step ? "on" : ""}
+            >
               <span>{i < step ? <Check /> : i + 1}</span>
               {s}
             </div>
           ))}
         </nav>
+        {problem && <p role="alert">{problem}</p>}
+        {doc && (
+          <div className="storage">
+            {!step && (
+              <button disabled={busy} className="small" onClick={() => go(1)}>
+                Return to review <ArrowRight />
+              </button>
+            )}
+            <small>
+              {!step && masked !== doc.text
+                ? "Review uses the last analysed message. "
+                : null}
+              {saved
+                ? "Tab copy on · New brief clears it."
+                : "In memory · Refresh clears your draft."}
+            </small>
+            <button disabled={busy} onClick={toggle}>
+              {saved ? "Remove tab copy" : "Keep a copy in this tab"}
+            </button>
+          </div>
+        )}
         {!step ? (
           <div className="intro">
-            <h1>
+            <h1 ref={heading} tabIndex={-1}>
               From client message
               <br />
               to <em>clear project brief.</em>
@@ -467,25 +527,27 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           <>
             <div className="between heading">
               <div>
-                <button onClick={() => setStep(step - 1)}>
+                <button onClick={() => go(step - 1)}>
                   <ArrowLeft />
                   {step === 1 ? "Edit request" : "Review evidence"}
                 </button>
-                <h1>
+                <h1 ref={heading} tabIndex={-1}>
                   {step === 1 ? "Review the request" : "Your project brief"}
                 </h1>
-                <small>
-                  {notices.map((n) => (
-                    <span key={n}>{n} </span>
-                  ))}
-                  {template} · {mode} ·{" "}
-                  {mode === "Keyword help"
-                    ? "Nothing is confirmed."
-                    : "Check the wording before sharing."}
-                </small>
+                {doc && (
+                  <small>
+                    {doc.result.template} ·{" "}
+                    {doc.result.mode === "ai"
+                      ? "Checked by AI and our rules · " +
+                        mode.replace(" + rules", "")
+                      : Object.keys(doc.originals).length
+                        ? "Keyword help only. You set the changed labels."
+                        : "Keyword help only. Nothing is confirmed."}
+                  </small>
+                )}
               </div>
               {step === 1 ? (
-                <button className="primary" onClick={() => setStep(2)}>
+                <button className="primary" onClick={() => go(2)}>
                   Edit brief <ArrowRight />
                 </button>
               ) : (
@@ -509,220 +571,40 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                 </div>
               )}
             </div>
-            {step === 1 ? (
-              <div className="split">
-                <aside>
-                  <section>
-                    <h2>Original request</h2>
-                    <div className="source">
-                      {focus ? (
-                        <>
-                          {text.slice(0, focus.start)}
-                          <mark ref={highlight}>
-                            {text.slice(focus.start, focus.end)}
-                          </mark>
-                          {text.slice(focus.end)}
-                        </>
-                      ) : (
-                        text
-                      )}
-                    </div>
-                    <small>
-                      {focus
-                        ? "Highlighted evidence · " +
-                          focus.start +
-                          "–" +
-                          focus.end
-                        : "Select a finding to highlight its source."}
-                    </small>
-                  </section>
-                  <section>
-                    <h2>Open decisions · {open.length}</h2>
-                    {open.map((o) => (
-                      <div className="line between" key={o.key}>
-                        {o.label}
-                        <small>
-                          {
-                            [
-                              "Blocks planning",
-                              "Affects cost or timing",
-                              "Follow up",
-                            ][o.priority]
-                          }
-                        </small>
-                      </div>
-                    ))}
-                  </section>
-                </aside>
-                <div>
-                  {(["Confirmed", "Excluded", "Unclear"] as const).map(
-                    (status) => {
-                      const rows = items.filter((i) => i.status === status);
-                      if (!rows.length && status === "Excluded") return null;
-                      return (
-                        <section key={status}>
-                          <h2 className={status}>
-                            {status === "Unclear" ? (
-                              <TriangleAlert />
-                            ) : (
-                              <CircleCheck />
-                            )}
-                            {status} · {rows.length}
-                          </h2>
-                          {!rows.length && <small>No matches found</small>}
-                          {rows.map((i) => (
-                            <button
-                              className={"row " + (focus === i ? "active" : "")}
-                              key={i.key + i.start}
-                              onClick={() => setFocus(i)}
-                            >
-                              <div>
-                                <b>{fields[i.key][0]}</b>
-                                <p>“{i.quote}”</p>
-                                {i.reason && <small>{i.reason}</small>}
-                              </div>
-                              <ChevronRight />
-                            </button>
-                          ))}
-                        </section>
-                      );
-                    },
-                  )}
-                  <section>
-                    <h2>
-                      <CircleDashed />
-                      Missing · {missing.length}
-                    </h2>
-                    {missing.map((label) => (
-                      <p className="line" key={label}>
-                        {label} — To be confirmed
-                      </p>
-                    ))}
-                  </section>
-                  <section>
-                    <h2>Not reviewed yet · {unused.length - read.length}</h2>
-                    <small>
-                      Check any leftover words. Add useful details in the
-                      editor.
-                    </small>
-                    {unused.map((s, i) => (
-                      <label className="line" key={i}>
-                        <input
-                          type="checkbox"
-                          checked={read.includes(i)}
-                          onChange={() =>
-                            setRead(
-                              read.includes(i)
-                                ? read.filter((n) => n !== i)
-                                : [...read, i],
-                            )
-                          }
-                        />
-                        <span
-                          className={read.includes(i) ? "line-through" : ""}
-                        >
-                          {s}
-                        </span>
-                      </label>
-                    ))}
-                  </section>
-                  <button className="primary" onClick={() => setStep(2)}>
-                    Edit brief <ArrowRight />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="split editor">
-                <section>
-                  <div className="between">
-                    <h2>Brief & checklist</h2>
-                    {control(brief, "Copy brief")}
-                  </div>
-                  {brief.split("\n").some((l) => /^[☐☑] /.test(l)) && (
-                    <details className="tasks" open>
-                      <summary>Track deliverables</summary>
-                      {brief.split("\n").map(
-                        (line, i) =>
-                          /^[☐☑] /.test(line) && (
-                            <label key={i}>
-                              <input
-                                type="checkbox"
-                                checked={line.startsWith("☑")}
-                                onChange={() =>
-                                  setBrief(
-                                    brief
-                                      .split("\n")
-                                      .map((l, n) =>
-                                        n === i
-                                          ? (l.startsWith("☑") ? "☐" : "☑") +
-                                            l.slice(1)
-                                          : l,
-                                      )
-                                      .join("\n"),
-                                  )
-                                }
-                              />
-                              {line.slice(2)}
-                            </label>
-                          ),
-                      )}
-                    </details>
-                  )}
-                  <textarea
-                    aria-label="Editable brief"
-                    value={brief}
-                    onChange={(e) => setBrief(e.target.value)}
-                  />
-                </section>
-                <div>
-                  <section>
-                    <div className="between">
-                      <h2>Client questions</h2>
-                      {control(questions, "Copy questions")}
-                    </div>
-                    <textarea
-                      aria-label="Client questions"
-                      value={questions}
-                      onChange={(e) => setQuestions(e.target.value)}
-                    />
-                    {open.length > 5 && (
-                      <details>
-                        <summary>More questions ({open.length - 5})</summary>
-                        {open.slice(5).map((o) => (
-                          <p className="line" key={o.key}>
-                            {o.question}
-                          </p>
+            {doc &&
+              (doc.result.notices.length > 0 ||
+                doc.result.rejected.length > 0) && (
+                <section className="notices">
+                  {doc.result.notices.map((n) => (
+                    <p key={n}>{n}</p>
+                  ))}
+                  {doc.result.rejected.length > 0 && (
+                    <>
+                      <h2>
+                        Removed suggestions · {doc.result.rejected.length}
+                      </h2>
+                      <ul>
+                        {doc.result.rejected.map((r, i) => (
+                          <li key={i}>
+                            {r.value} — {r.reason}
+                          </li>
                         ))}
-                      </details>
-                    )}
-                  </section>
-                  <section>
-                    <h2>
-                      <ShieldCheck />
-                      {changed ? "Edited by you" : "Ready for your review"}
-                    </h2>
-                    <p>
-                      Edits are yours and do not change the original evidence.
-                      Check the scope and questions before sharing. Refreshing
-                      clears this draft.
-                    </p>
-                    {changed && (
-                      <button
-                        onClick={() => {
-                          if (confirm("Discard your changes?")) {
-                            setBrief(original.brief);
-                            setQuestions(original.questions);
-                          }
-                        }}
-                      >
-                        <Undo2 />
-                        Restore draft
-                      </button>
-                    )}
-                  </section>
-                </div>
-              </div>
-            )}
+                      </ul>
+                    </>
+                  )}
+                </section>
+              )}
+            {step === 1
+              ? doc && <Review doc={doc} update={setDoc} edit={() => go(2)} />
+              : doc && (
+                  <Editor
+                    doc={doc}
+                    update={setDoc}
+                    restore={changed ? () => setDoc(initial) : undefined}
+                    copyBrief={control(brief, "Copy brief")}
+                    copyQuestions={control(questions, "Copy questions")}
+                  />
+                )}
           </>
         )}
       </main>
