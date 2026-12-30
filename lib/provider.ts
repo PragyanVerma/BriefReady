@@ -47,7 +47,15 @@ function responseText(raw: unknown) {
 export function reviewBudget() {
   return {
     signal: AbortSignal.timeout(49000),
-    usage: { calls: 0, tokens: 0, reported: 0 },
+    usage: {
+      calls: 0,
+      tokens: 0,
+      reported: 0,
+      input: 0,
+      output: 0,
+      cached: 0,
+      priced: 0,
+    },
     retries: process.env.EVALUATE ? 0 : 1,
   };
 }
@@ -84,7 +92,7 @@ async function send(
     if (budget.signal.aborted) throw new AnalysisError("timeout");
   }
 }
-// Structured reviews use Chat Completions. The existing free-form benchmark uses Responses.
+// Structured reviews use Chat Completions. Free-form calls use Responses.
 export async function ask(
   system: string,
   data: unknown,
@@ -155,6 +163,20 @@ export async function ask(
   try {
     const raw = await res.json();
     budget.usage.calls++;
+    const inputTokens = raw?.usage?.prompt_tokens;
+    const outputTokens = raw?.usage?.completion_tokens;
+    const cached = raw?.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+    if (
+      [inputTokens, outputTokens, cached].every(
+        (n) => Number.isSafeInteger(n) && n >= 0,
+      ) &&
+      cached <= inputTokens
+    ) {
+      budget.usage.input += inputTokens;
+      budget.usage.output += outputTokens;
+      budget.usage.cached += cached;
+      budget.usage.priced++;
+    }
     const tokens = raw?.usage?.total_tokens;
     if (Number.isSafeInteger(tokens) && tokens >= 0) {
       budget.usage.tokens += tokens;
