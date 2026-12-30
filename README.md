@@ -1,74 +1,132 @@
-# BriefReady
+# BriefReady · Team Predator
 
-Team Predator · CodePulse 48 · Round 2
+**[Open the live app](https://briefready-sigma-six.vercel.app/)** · CodePulse 48, Round 2 · No sign-in
 
-Turn an English client message into source-linked findings, an editable scope checklist and up to five follow-up questions. No login or database. The initial screen shows which analysis path is available.
+## Two-minute walkthrough
 
-## Try it in a minute
+1. **0:00 · Paste.** Choose **Bakery website**. Select “Pune”, click **Redact selection** and choose **Analyse request**. Check for the Adaption label.
+2. **0:30 · Verify.** Select the contact form finding. The matching words light up in the original request. Compare “Maybe online ordering too” with “No login needed”. Check whether the distinction survived analysis. Inspect any unused text.
+3. **1:00 · Decide.** Open the decisions and check which details would block work. Correct a label if needed. Select **Edit brief** and check that no excluded feature became a task.
+4. **1:30 · Hand off.** Edit a line and a follow-up question. Use **Copy all**, paste into a blank note and check your changes. **Print / PDF** and **Save .txt** work without sending anything to the client.
 
-1. Choose **Bakery website**. With a configured provider select **Analyse request**. Otherwise select **Keyword help** for browser-only suggestions. This mode leaves every match Unclear.
-2. Select **contact form** and inspect the highlighted words. AI review can distinguish requests from exclusions and tentative features. Review the evidence yourself.
-3. Choose **Edit brief** to edit the draft and questions. Use **Copy all** or **Print / PDF** before leaving.
+![BriefReady review showing the exact words online cake ordering highlighted in a bakery request, beside the matching finding](docs/review.svg)
 
-[Deploy this repository to Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2FPragyanVerma%2FBriefReady) using the Next.js preset. Configure the optional server key before deploying for live AI.
+_Review screen captured locally with a recorded Adaption response to a different synthetic bakery message. Live output can vary._
 
-## Start in VS Code
+## Who needs it?
 
-Open the extracted folder containing package.json in VS Code. Use Node.js 22.12+ or 24 with npm. From the integrated terminal run
+A freelancer or small studio can quote for a menu page and accidentally promise a full ordering system. BriefReady separates what the client requested, ruled out or left open. Designers and developers get an editable brief. The client gets up to five prioritised questions.
+
+## How a message becomes a brief
+
+```mermaid
+flowchart TD
+  A[Browser · mask selected text] --> B[Next.js · validate request]
+  B --> C[Extract candidate quotes]
+  C --> D[Zod and source matching]
+  D -->|Surviving candidates| E[Audit meaning in context]
+  D -->|None| F[Rules and decision lists]
+  E --> F
+  F --> G[Browser · verify, edit and export]
+  A -->|Optional keyword help| H[Local suggestions · all unclear]
+  H --> G
+```
+
+- **Evidence.** [Extraction and audit](lib/ai.ts) use structured output. The server checks the full sentence and quote against the analysed text. Unmatched suggestions are rejected individually. Ambiguous positions remain open. The second pass checks qualifications, history, corrections and exclusions. An unusable audit stops the review.
+- **Scope.** [Rules](lib/engine.ts) apply the final labels. An explicit exclusion is a confirmed boundary, shown under **Not included**. It cannot create a positive task. A confirmed page can still leave the complete page list missing. General checks seven decisions and Website checks ten.
+- **Human review.** The [response contract](lib/contract.ts) connects findings, passages, questions and decisions. The [editor](app/editor.tsx) keeps user edits distinguishable from source evidence. Check the final text yourself before sharing.
+
+## Implementation and reuse
+
+Vercel hosts the Next.js UI and server routes. `POST /api/analyze` uses [Adaption structured Chat Completions](https://docs.adaptionlabs.ai/api/resources/chat/subresources/completions/methods/create) with `gemma-4-31b-it`. The optional Anthropic Messages adapter needs its own explicit settings. No automatic provider switch. [Deployment and limits](docs/DEPLOYMENT.md).
+
+| Direct dependencies                                                  | Licence                                 |
+| -------------------------------------------------------------------- | --------------------------------------- |
+| Next.js, React, React DOM, Zod, Tailwind CSS and its PostCSS adapter | MIT                                     |
+| Lucide React icons                                                   | ISC, with MIT for Feather-derived icons |
+| Fontsource Inter and Manrope variable fonts                          | OFL-1.1                                 |
+| TypeScript and Playwright Core                                       | Apache-2.0                              |
+| Vitest, esbuild, Prettier, Node and React type packages              | MIT                                     |
+| axe-core                                                             | MPL-2.0                                 |
+
+See [locked versions](package-lock.json) and installed packages for individual notices.
+
+### AI and reuse disclosure
+
+ChatGPT was used to build the code, tests and documentation. Claude helped with the Round 1 documents, a code review and the task list. The build extends this team's existing BriefReady repository. Adaption supplies sponsored model inference. Inkloom is absent from the application. The dependencies above supply the framework, styling, fonts, icons, validation and tooling.
+
+**Team confirmation of tools, reuse and attribution** ____________________
+
+### Team contributions
+
+| Team member | Work completed | Evidence or link |
+| ----------- | -------------- | ---------------- |
+|             |                |                  |
+|             |                |                  |
+|             |                |                  |
+
+### User testing
+
+[One-page test kit](docs/user-test-kit.md) · Real participant results pending.
+
+| Participant code | Device | Time | Copied independently? | Main difficulty | Change |
+| ---------------- | ------ | ---- | --------------------- | --------------- | ------ |
+|                  |        |      |                       |                 |        |
+
+## Progress against Round 1
+
+| Promised                                   | Built                                                     | Change and reason                                                                                                           |
+| ------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Private-detail masking with a position map | Mask the submitted copy before analysis                   | One block per UTF-16 code unit keeps browser selection offsets aligned without a second map.                                |
+| Two AI passes and evidence checks          | Extract, locate, audit context, apply rules               | Moved from proposed Claude Opus 5.6 to Adaption's Gemma model to use sponsor credits. Provider selection stays server-side. |
+| Confirmed deliverables only                | Separate positive requests, exclusions and open decisions | Staff-only login can be explicit while customer login is excluded. Staff permissions still need a question.                 |
+| Editable brief, checklist and questions    | Edit findings and lines, inspect evidence, copy or print  | Added user attribution and optional tab recovery to preserve corrections.                                                   |
+| Each member commits separately             | One person makes commits for the team                     | Centralised publishing through one account. The team must document individual work above.                                   |
+
+## Three Round 3 improvements
+
+| Improvement               | Current groundwork                                                                       | Still to build                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Merge a reply             | A correction inside one message can retain its previous quote in `replaces`.             | Merge separate replies, identify the source message and surface both sides of a conflict. |
+| Work through an AI outage | Keep input, explain the error, retry or choose local keyword hints. Hints start Unclear. | Run the full rules-only checklist and vague-word review.                                  |
+| Video brief               | General and Website templates exist. Video currently uses General.                       | Add duration, aspect ratio, footage and output format without duplicate decisions.        |
+
+## Evaluation
+
+[Development results and methodology](docs/evaluation.md) · [Public references](tests/development.ts) · [Scorer](tests/scoring.ts)
+
+On 12 public cases, BriefReady matched 38 of 45 reference facts, with one extra prediction. The strong prompt matched the same 38 by count and produced 14 extras. BriefReady took longer at the median (2.92 s versus 2.23 s). Eight additional decisions were marked missing. These are automated development scores on synthetic requests.
+
+| Method     | Confirmed precision | Confirmed recall | Missing precision | Missing recall | Exact quotes   |
+| ---------- | ------------------- | ---------------- | ----------------- | -------------- | -------------- |
+| Simple     | 69.2% (27/39)       | 60.0% (27/45)    | 81.6% (71/87)     | 95.9% (71/74)  | 97.4% (38/39)  |
+| Strong     | 73.1% (38/52)       | 84.4% (38/45)    | 88.4% (61/69)     | 82.4% (61/74)  | 96.2% (50/52)  |
+| BriefReady | 97.4% (38/39)       | 84.4% (38/45)    | 90.2% (74/82)     | 100.0% (74/74) | 100.0% (39/39) |
+
+### Run locally
+
+Use Node.js 22.12+ or 24. Run these commands from the directory containing `package.json`.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:3000 and try Bakery website. No account is needed. Select sensitive words and use Redact selection. Undo all redactions to resume editing. Choose Website or General to override auto-detection. In the review, select a finding to highlight its quote, inspect remaining text and choose Edit brief. Edit either document and copy or download before refreshing. All edits are temporary.
-
-## Configure one provider
-
-Copy .env.example to .env.local and restart Next after editing. In Vercel use the project's server-side environment variables and redeploy the reviewed code. Never paste keys into chat, commit them, or use a NEXT_PUBLIC prefix.
-
-Round 1 proposed Claude Opus 5.6. This branch adds Adaption as an option so we can use sponsor credits if available. The team has not verified a production model or balance. Confirm access and cost controls before enabling a funded route.
-
-- Set `AI_PROVIDER=adaption` with `ADAPTION_API_KEY` and `ADAPTION_MODEL` for a direct hosted model that supports [structured Chat Completions](https://docs.adaptionlabs.ai/api/resources/chat/subresources/completions/methods/create). Both checks request strict JSON Schema, disable storage and request no tools. The existing unstructured benchmark prompts still use the Responses API.
-- Alternatively use `AI_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`. Select a model that accepts [structured Messages output](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/raw-json-schema).
-- Missing configuration or `AI_PROVIDER=local` returns `not_configured` for AI requests. The app never chooses another model or switches to keyword help automatically. A failed check keeps the editor input available for retry.
-- Each review shares a 49-second deadline and at most one retry for transient failures. A second call audits candidates when any survive validation. Evaluation mode disables retries.
-- The server accepts six attempts per IP per minute and by default 100 total attempts per instance per UTC day. Set `AI_DAILY_LIMIT` to a positive integer or 0 to pause AI. These counters live in process memory and reset on restart. Instances do not share them. Set provider spending limits separately. IP headers require a trusted proxy.
-
-In keyword mode all analysis runs in the browser. In AI mode the masked copy goes to a Next.js server route and the selected provider. Only selected characters are masked. Masking preserves UTF-16 length so offsets still line up. The app does not write requests to a database. Hosting and AI provider policies apply. Use synthetic examples for judging. On AI failure retry or explicitly choose Keyword help.
-
-## Architecture
-
-- app/studio.tsx handles input, redaction, highlighting and the editable export. app/style.css contains the responsive layout.
-- app/api/analyze/route.ts checks JSON, request size, origin hints and a best-effort per-IP rate limit. The API key stays on the server.
-- lib/ai.ts uses lib/provider.ts for structured extraction and context review. Zod validates suggestions independently. Rejected suggestions cannot become deliverables. An incomplete or inconsistent audit fails the whole review.
-- lib/engine.ts and lib/text.ts check the original words and their positions. Ambiguous occurrences remain open. Language, date, intent and contradiction checks are heuristic. They can miss context or flag valid wording.
-- lib/result.ts produces the v1.0 format in lib/contract.ts. The existing editor uses an adapter until the line editor migration. Manually edited text can diverge from the evidence. Review before sending.
-
-## Test and package
+Open [localhost](http://127.0.0.1:3000). Keyword help needs no key. For AI, configure a local server as described in the deployment guide. Restart after changes.
 
 ```sh
 npm run check
 npm test
 npm run build
+npm run offline
 npm start
 ```
 
-With a running keyless server and Chromium installed, run npm run browser in a second terminal. Set CHROME_PATH to your Chrome/Chromium executable and APP_URL to the local URL as needed. For the simulated AI browser test run a server with an explicit provider, model and dummy key and set CHECK_AI=1 in the test process. The browser intercepts the AI route. Tests do not establish real provider accuracy.
+With a keyless server running, set `CHROME_PATH` to a Chromium executable and run `npm run browser` in another terminal. Set `APP_URL` to test another local address or the absolute file URL for the generated `BriefReady.html`. The offline file embeds fonts and local logic. For simulated AI browser coverage, use a locally configured server with dummy credentials and set `CHECK_AI=1` in the browser test process. That test intercepts the API. Routine CI does not pay for inference.
 
-After a production build, npm run offline generates BriefReady.html with embedded fonts, CSS and browser logic. It never includes the API key. Open the downloaded file in a normal browser. Clipboard permissions vary, so manual paste or download may be needed.
+## Privacy, security and limits
 
-## Optional evaluation
-
-tests/evaluation.test.ts contains 12 synthetic development messages and eight reserved examples. Review the labels independently before freezing the benchmark. Set EVALUATE=development, AI_PROVIDER and the matching key and model in the test process environment and run npm test only when ready for up to 48 paid model calls. The script compares a simple prompt, a prompt requiring evidence and the two-pass system. It writes results-development.json and prints field-level precision and recall. These metrics count a firm exclusion as a resolved fact. They do not measure full semantic correctness. The existing heldOut samples are public fixtures and cannot support an unseen-test claim. Have independent reviewers prepare a fresh private split outside the public repo for the final evaluation. Do not claim performance targets as results. Measure cost separately from provider usage.
-
-## Release checklist
-
-1. Each teammate should review and commit their own work. Publish only this project folder to a public GitHub repository. Do not include any local secrets or private client data.
-2. Import the repository into Vercel as Next.js. Keep the root at the folder containing package.json. Configure server environment variables in Project Settings, then deploy. Verify the function can run for 60 seconds. Set provider spending limits and use a shared rate limiter before wide public use. The included in-memory guard is per instance and resets on cold starts.
-3. In a private window, test the public production URL without logging in. Verify a custom request, an ambiguous feature, a negative instruction, highlighted evidence, redaction and copied edits. Check the site explicitly reports the intended provider plus rules if you intend to submit AI mode. Test the public repository and PDF links too.
-4. Update the report with verified deployment details and any measured results. Share the PDF as a viewer link. Check current submission instructions with the organisers.
-
-## Round 3
-
-Merge a client reply and show conflicts. Add a dedicated manual review mode during outages that never auto-confirms. Introduce a video-specific template for aspect ratio, footage, duration and formats. The existing video example uses General.
+- Use synthetic data for demos. Only selected text is masked. Anything left visible goes to the Next.js server and provider in AI mode. Mask lengths can reveal information. Provider and host policies apply even with storage disabled in the inference request.
+- There is no app database. By default a refresh clears work. **Keep a copy in this tab** opts into session storage for the analysed copy, findings and edits. Other people using the tab could read them. **New brief** clears that copy. Downloaded, printed and clipboard copies are separate.
+- Inputs are limited to 4,000 UTF-16 units. Server credentials stay off the client. Request checks and in-memory limits offer partial protection only. Limits reset on cold starts and are independent across instances.
+- English is the target language. Mixed languages, ambiguous dates, corrections and implied intent can be misread. Matching words establish provenance. Only a human can settle what the client meant. Review all suggested and manually edited text.

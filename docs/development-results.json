@@ -1,0 +1,912 @@
+{
+  "model": "gemma-4-31b-it",
+  "provider": "adaption",
+  "source": "01d8e8c992b6b44fac11cb3318d05b6087e04f13",
+  "rows": [
+    {
+      "id": 1,
+      "method": "simple",
+      "ms": 7694,
+      "error": null,
+      "confirmed": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [0, 0],
+      "cost": 0.000031910000000000004,
+      "calls": 1,
+      "tokens": 199,
+      "input": 143,
+      "output": 56,
+      "cached": 0
+    },
+    {
+      "id": 1,
+      "method": "evidence",
+      "ms": 1883,
+      "error": null,
+      "confirmed": {
+        "hit": 0,
+        "extra": 2,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00008676,
+      "calls": 1,
+      "tokens": 539,
+      "input": 386,
+      "output": 153,
+      "cached": 0
+    },
+    {
+      "id": 1,
+      "method": "briefready",
+      "ms": 1537,
+      "error": null,
+      "confirmed": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [0, 0],
+      "cost": 0.00009915999999999999,
+      "calls": 2,
+      "tokens": 824,
+      "input": 724,
+      "output": 100,
+      "cached": 0
+    },
+    {
+      "id": 2,
+      "method": "evidence",
+      "ms": 4469,
+      "error": null,
+      "confirmed": {
+        "hit": 5,
+        "extra": 2,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 1
+      },
+      "quotes": [7, 7],
+      "cost": 0.00015139000000000003,
+      "calls": 1,
+      "tokens": 782,
+      "input": 417,
+      "output": 365,
+      "cached": 256
+    },
+    {
+      "id": 2,
+      "method": "briefready",
+      "ms": 5129,
+      "error": null,
+      "confirmed": {
+        "hit": 5,
+        "extra": 0,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 1,
+        "extra": 2,
+        "miss": 0
+      },
+      "quotes": [5, 5],
+      "cost": 0.00022595,
+      "calls": 2,
+      "tokens": 1409,
+      "input": 951,
+      "output": 458,
+      "cached": 384
+    },
+    {
+      "id": 2,
+      "method": "simple",
+      "ms": 3253,
+      "error": null,
+      "confirmed": {
+        "hit": 4,
+        "extra": 2,
+        "miss": 3
+      },
+      "missing": {
+        "hit": 1,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [6, 6],
+      "cost": 0.00012480000000000002,
+      "calls": 1,
+      "tokens": 495,
+      "input": 174,
+      "output": 321,
+      "cached": 0
+    },
+    {
+      "id": 3,
+      "method": "briefready",
+      "ms": 1877,
+      "error": null,
+      "confirmed": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 10,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [0, 0],
+      "cost": 0.00015844,
+      "calls": 2,
+      "tokens": 1127,
+      "input": 858,
+      "output": 269,
+      "cached": 256
+    },
+    {
+      "id": 3,
+      "method": "simple",
+      "ms": 857,
+      "error": null,
+      "confirmed": {
+        "hit": 0,
+        "extra": 3,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 8,
+        "extra": 2,
+        "miss": 2
+      },
+      "quotes": [3, 3],
+      "cost": 0.00009257,
+      "calls": 1,
+      "tokens": 398,
+      "input": 171,
+      "output": 227,
+      "cached": 0
+    },
+    {
+      "id": 3,
+      "method": "evidence",
+      "ms": 49019,
+      "error": "timeout",
+      "confirmed": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 10
+      },
+      "quotes": [0, 0],
+      "cost": null,
+      "calls": 0,
+      "tokens": 0,
+      "input": 0,
+      "output": 0,
+      "cached": 0
+    },
+    {
+      "id": 4,
+      "method": "simple",
+      "ms": 915,
+      "error": null,
+      "confirmed": {
+        "hit": 0,
+        "extra": 0,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 9,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [0, 0],
+      "cost": 0.000038759999999999995,
+      "calls": 1,
+      "tokens": 239,
+      "input": 170,
+      "output": 69,
+      "cached": 0
+    },
+    {
+      "id": 4,
+      "method": "evidence",
+      "ms": 1897,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 9,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00008337000000000001,
+      "calls": 1,
+      "tokens": 579,
+      "input": 413,
+      "output": 166,
+      "cached": 256
+    },
+    {
+      "id": 4,
+      "method": "briefready",
+      "ms": 1525,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 9,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00010206999999999999,
+      "calls": 2,
+      "tokens": 927,
+      "input": 791,
+      "output": 136,
+      "cached": 384
+    },
+    {
+      "id": 5,
+      "method": "evidence",
+      "ms": 1108,
+      "error": null,
+      "confirmed": {
+        "hit": 5,
+        "extra": 1,
+        "miss": 1
+      },
+      "missing": {
+        "hit": 5,
+        "extra": 2,
+        "miss": 1
+      },
+      "quotes": [6, 6],
+      "cost": 0.00015409,
+      "calls": 1,
+      "tokens": 794,
+      "input": 443,
+      "output": 351,
+      "cached": 128
+    },
+    {
+      "id": 5,
+      "method": "briefready",
+      "ms": 5578,
+      "error": null,
+      "confirmed": {
+        "hit": 6,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 6,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [6, 6],
+      "cost": 0.00023365000000000001,
+      "calls": 2,
+      "tokens": 1464,
+      "input": 995,
+      "output": 469,
+      "cached": 384
+    },
+    {
+      "id": 5,
+      "method": "simple",
+      "ms": 1223,
+      "error": null,
+      "confirmed": {
+        "hit": 4,
+        "extra": 1,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 5,
+        "extra": 4,
+        "miss": 1
+      },
+      "quotes": [5, 5],
+      "cost": 0.00012714,
+      "calls": 1,
+      "tokens": 521,
+      "input": 200,
+      "output": 321,
+      "cached": 0
+    },
+    {
+      "id": 6,
+      "method": "briefready",
+      "ms": 6561,
+      "error": null,
+      "confirmed": {
+        "hit": 5,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [5, 5],
+      "cost": 0.00027368,
+      "calls": 2,
+      "tokens": 1531,
+      "input": 926,
+      "output": 605,
+      "cached": 384
+    },
+    {
+      "id": 6,
+      "method": "simple",
+      "ms": 2846,
+      "error": null,
+      "confirmed": {
+        "hit": 3,
+        "extra": 1,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [4, 4],
+      "cost": 0.00011115,
+      "calls": 1,
+      "tokens": 460,
+      "input": 181,
+      "output": 279,
+      "cached": 0
+    },
+    {
+      "id": 6,
+      "method": "evidence",
+      "ms": 3645,
+      "error": null,
+      "confirmed": {
+        "hit": 4,
+        "extra": 2,
+        "miss": 1
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [5, 6],
+      "cost": 0.00015818,
+      "calls": 1,
+      "tokens": 777,
+      "input": 424,
+      "output": 353,
+      "cached": 0
+    },
+    {
+      "id": 7,
+      "method": "simple",
+      "ms": 2366,
+      "error": null,
+      "confirmed": {
+        "hit": 3,
+        "extra": 1,
+        "miss": 1
+      },
+      "missing": {
+        "hit": 4,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [4, 4],
+      "cost": 0.00009821000000000001,
+      "calls": 1,
+      "tokens": 469,
+      "input": 245,
+      "output": 224,
+      "cached": 0
+    },
+    {
+      "id": 7,
+      "method": "evidence",
+      "ms": 2958,
+      "error": null,
+      "confirmed": {
+        "hit": 3,
+        "extra": 1,
+        "miss": 1
+      },
+      "missing": {
+        "hit": 4,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [4, 4],
+      "cost": 0.00013126000000000001,
+      "calls": 1,
+      "tokens": 775,
+      "input": 488,
+      "output": 287,
+      "cached": 256
+    },
+    {
+      "id": 7,
+      "method": "briefready",
+      "ms": 4482,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 4,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00021855,
+      "calls": 2,
+      "tokens": 1424,
+      "input": 1001,
+      "output": 423,
+      "cached": 384
+    },
+    {
+      "id": 8,
+      "method": "evidence",
+      "ms": 10029,
+      "error": null,
+      "confirmed": {
+        "hit": 11,
+        "extra": 4,
+        "miss": 2
+      },
+      "missing": {
+        "hit": 2,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [14, 15],
+      "cost": 0.00038535,
+      "calls": 1,
+      "tokens": 1626,
+      "input": 629,
+      "output": 997,
+      "cached": 256
+    },
+    {
+      "id": 8,
+      "method": "briefready",
+      "ms": 13223,
+      "error": null,
+      "confirmed": {
+        "hit": 10,
+        "extra": 1,
+        "miss": 3
+      },
+      "missing": {
+        "hit": 2,
+        "extra": 3,
+        "miss": 0
+      },
+      "quotes": [11, 11],
+      "cost": 0.00057697,
+      "calls": 2,
+      "tokens": 3012,
+      "input": 1727,
+      "output": 1285,
+      "cached": 384
+    },
+    {
+      "id": 8,
+      "method": "simple",
+      "ms": 1318,
+      "error": null,
+      "confirmed": {
+        "hit": 6,
+        "extra": 3,
+        "miss": 7
+      },
+      "missing": {
+        "hit": 2,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [8, 9],
+      "cost": 0.00022752000000000002,
+      "calls": 1,
+      "tokens": 953,
+      "input": 386,
+      "output": 567,
+      "cached": 0
+    },
+    {
+      "id": 9,
+      "method": "briefready",
+      "ms": 1775,
+      "error": null,
+      "confirmed": {
+        "hit": 1,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 8,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [1, 1],
+      "cost": 0.00009431,
+      "calls": 2,
+      "tokens": 863,
+      "input": 735,
+      "output": 128,
+      "cached": 384
+    },
+    {
+      "id": 9,
+      "method": "simple",
+      "ms": 1301,
+      "error": null,
+      "confirmed": {
+        "hit": 1,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 8,
+        "extra": 2,
+        "miss": 0
+      },
+      "quotes": [1, 1],
+      "cost": 0.00005258000000000001,
+      "calls": 1,
+      "tokens": 262,
+      "input": 146,
+      "output": 116,
+      "cached": 0
+    },
+    {
+      "id": 9,
+      "method": "evidence",
+      "ms": 873,
+      "error": null,
+      "confirmed": {
+        "hit": 1,
+        "extra": 1,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 8,
+        "extra": 2,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00004857,
+      "calls": 1,
+      "tokens": 459,
+      "input": 389,
+      "output": 70,
+      "cached": 256
+    },
+    {
+      "id": 10,
+      "method": "simple",
+      "ms": 2145,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 1,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 8,
+        "extra": 2,
+        "miss": 0
+      },
+      "quotes": [3, 3],
+      "cost": 0.00007989000000000001,
+      "calls": 1,
+      "tokens": 346,
+      "input": 151,
+      "output": 195,
+      "cached": 0
+    },
+    {
+      "id": 10,
+      "method": "evidence",
+      "ms": 2112,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 1,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 1,
+        "miss": 1
+      },
+      "quotes": [3, 3],
+      "cost": 0.0000939,
+      "calls": 1,
+      "tokens": 596,
+      "input": 394,
+      "output": 202,
+      "cached": 256
+    },
+    {
+      "id": 10,
+      "method": "briefready",
+      "ms": 2650,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 8,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00011929,
+      "calls": 2,
+      "tokens": 960,
+      "input": 767,
+      "output": 193,
+      "cached": 384
+    },
+    {
+      "id": 11,
+      "method": "evidence",
+      "ms": 2349,
+      "error": null,
+      "confirmed": {
+        "hit": 3,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [3, 3],
+      "cost": 0.00010171000000000001,
+      "calls": 1,
+      "tokens": 630,
+      "input": 409,
+      "output": 221,
+      "cached": 256
+    },
+    {
+      "id": 11,
+      "method": "briefready",
+      "ms": 3196,
+      "error": null,
+      "confirmed": {
+        "hit": 3,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 1,
+        "miss": 0
+      },
+      "quotes": [3, 3],
+      "cost": 0.00015865,
+      "calls": 2,
+      "tokens": 1114,
+      "input": 819,
+      "output": 295,
+      "cached": 384
+    },
+    {
+      "id": 11,
+      "method": "simple",
+      "ms": 1988,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 1
+      },
+      "missing": {
+        "hit": 7,
+        "extra": 3,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00007818,
+      "calls": 1,
+      "tokens": 352,
+      "input": 166,
+      "output": 186,
+      "cached": 0
+    },
+    {
+      "id": 12,
+      "method": "briefready",
+      "ms": 1437,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 5,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.00010763,
+      "calls": 2,
+      "tokens": 857,
+      "input": 735,
+      "output": 122,
+      "cached": 0
+    },
+    {
+      "id": 12,
+      "method": "simple",
+      "ms": 1392,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 5,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.000057230000000000006,
+      "calls": 1,
+      "tokens": 272,
+      "input": 141,
+      "output": 131,
+      "cached": 0
+    },
+    {
+      "id": 12,
+      "method": "evidence",
+      "ms": 1433,
+      "error": null,
+      "confirmed": {
+        "hit": 2,
+        "extra": 0,
+        "miss": 0
+      },
+      "missing": {
+        "hit": 5,
+        "extra": 0,
+        "miss": 0
+      },
+      "quotes": [2, 2],
+      "cost": 0.0000692,
+      "calls": 1,
+      "tokens": 516,
+      "input": 384,
+      "output": 132,
+      "cached": 256
+    }
+  ],
+  "results": [
+    {
+      "method": "simple",
+      "attempts": 12,
+      "confirmed": {
+        "hit": 27,
+        "miss": 18,
+        "extra": 12,
+        "precision": "69.2% (27/39)",
+        "recall": "60.0% (27/45)"
+      },
+      "missing": {
+        "hit": 71,
+        "miss": 3,
+        "extra": 16,
+        "precision": "81.6% (71/87)",
+        "recall": "95.9% (71/74)"
+      },
+      "quotes": [38, 39],
+      "medianMs": 1690,
+      "maxMs": 7694,
+      "failures": 0,
+      "calls": 12,
+      "tokens": 4966,
+      "averageCredits": 0.00009332833333333333
+    },
+    {
+      "method": "evidence",
+      "attempts": 12,
+      "confirmed": {
+        "hit": 38,
+        "miss": 7,
+        "extra": 14,
+        "precision": "73.1% (38/52)",
+        "recall": "84.4% (38/45)"
+      },
+      "missing": {
+        "hit": 61,
+        "miss": 13,
+        "extra": 8,
+        "precision": "88.4% (61/69)",
+        "recall": "82.4% (61/74)"
+      },
+      "quotes": [50, 52],
+      "medianMs": 2230.5,
+      "maxMs": 49019,
+      "failures": 1,
+      "calls": 11,
+      "tokens": 8073,
+      "averageCredits": null
+    },
+    {
+      "method": "briefready",
+      "attempts": 12,
+      "confirmed": {
+        "hit": 38,
+        "miss": 7,
+        "extra": 1,
+        "precision": "97.4% (38/39)",
+        "recall": "84.4% (38/45)"
+      },
+      "missing": {
+        "hit": 74,
+        "miss": 0,
+        "extra": 8,
+        "precision": "90.2% (74/82)",
+        "recall": "100.0% (74/74)"
+      },
+      "quotes": [39, 39],
+      "medianMs": 2923,
+      "maxMs": 13223,
+      "failures": 0,
+      "calls": 24,
+      "tokens": 15512,
+      "averageCredits": 0.00019736250000000003
+    }
+  ]
+}
