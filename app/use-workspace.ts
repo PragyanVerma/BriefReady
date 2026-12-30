@@ -13,7 +13,7 @@ export function useWorkspace(
   const [problem, setProblem] = useState("");
   const [onRestore] = useState(() => restore);
   useEffect(() => {
-    history.replaceState({ briefStep: 0 }, "");
+    history.replaceState({ ...history.state, briefStep: 0 }, "");
     const previous = history.scrollRestoration;
     history.scrollRestoration = "manual";
     try {
@@ -92,12 +92,12 @@ export function useWorkspace(
       history.back();
       return;
     }
-    history.pushState({ briefStep: next }, "");
+    history.pushState({ ...history.state, briefStep: next }, "");
     setStep(next);
   }
   function clear() {
     forget();
-    history.replaceState({ briefStep: 0 }, "");
+    history.replaceState({ ...history.state, briefStep: 0 }, "");
     setStep(0);
   }
   return { step, go, saved, toggle, problem, clear, forget };
