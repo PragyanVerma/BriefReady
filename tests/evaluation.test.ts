@@ -1,3 +1,4 @@
+import { provider } from "../lib/provider";
 import { it } from "vitest";
 import { ask, analyze } from "../lib/ai";
 import { type Key, templates, detect, summarize } from "../lib/engine";
@@ -80,8 +81,8 @@ const split = process.env.EVALUATE;
 it.runIf(split === "development" || split === "heldOut")(
   "compares three approaches on synthetic requests",
   async () => {
-    if (!process.env.ANTHROPIC_API_KEY)
-      throw Error("Set a server key to run this paid evaluation");
+    const config = provider();
+    if (!config) throw Error("Set a server key to run this paid evaluation");
     const results = [];
     for (const [text, firm, ambiguous] of split === "development"
       ? development
@@ -114,6 +115,8 @@ it.runIf(split === "development" || split === "heldOut")(
           missing = result.missing;
         }
         results.push({
+          provider: config.name,
+          model: config.model,
           text,
           method,
           ms: Date.now() - start,

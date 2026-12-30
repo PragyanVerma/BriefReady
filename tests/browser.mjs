@@ -34,11 +34,23 @@ try {
         return r.fulfill({
           status: 200,
           json: {
-            items: [
+            ok: true,
+            contract: "1.0",
+            mode: "ai",
+            template: "Website",
+            notices: [],
+            decisions: [],
+            questions: [],
+            passages: [],
+            rejected: [],
+            findings: [
               {
-                key: "features",
-                start,
-                end: start + 12,
+                id: "f1",
+                decision: "features",
+                kind: "requirement",
+                value: "Contact form",
+                replaces: null,
+                span: { start, end: start + 12 },
                 quote: "contact form",
                 reason: "",
                 status: "Confirmed",
@@ -47,13 +59,19 @@ try {
           },
         });
       });
-    await btn("Analyse request");
+    await btn(
+      process.env.CHECK_AI === "1" ? "Analyse request" : "Keyword help",
+    );
     await page.getByText("Original request").waitFor();
     await shot(1);
     await btn(/contact form/i);
     assert.equal(await page.locator("mark").textContent(), "contact form");
     await btn("Edit brief");
     const editor = page.getByLabel("Editable brief");
+    if (process.env.CHECK_AI !== "1") {
+      assert(!(await editor.inputValue()).includes("☐"));
+      await editor.fill((await editor.inputValue()) + "\n☐ contact form");
+    }
     assert((await editor.inputValue()).includes("☐ contact form"));
     await page.getByRole("checkbox", { name: "contact form" }).check();
     assert((await editor.inputValue()).includes("☑ contact form"));
@@ -109,9 +127,15 @@ try {
         return r.fulfill({ status: 502, json: { error: "failed" } });
       });
       await btn("Analyse request");
-      await page.getByText("Use local rules").waitFor();
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "Your request is still here" })
+        .waitFor();
+      assert.equal(await input.inputValue(), "██████. A website.");
+      assert(await page.getByRole("button", { name: "Retry" }).isVisible());
+      assert.equal(await page.getByText("Original request").count(), 0);
       assert.equal(request.text, "██████. A website.");
-      await btn("Use local rules");
+      await btn("Keyword help");
       await page.getByText("Original request").waitFor();
     }
     assert.deepEqual(errors, []);

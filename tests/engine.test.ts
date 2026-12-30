@@ -9,11 +9,22 @@ afterEach(() => {
 const cases = [
   ["Build a modern website quickly", "website", "Confirmed"],
   ["Build a modern website quickly", "quickly", "Unclear"],
-  ["Maybe online ordering too.", "online ordering", "Unclear"],
+  [
+    "Maybe online ordering too.",
+    "online ordering",
+    "Unclear",
+    "Maybe online ordering too",
+  ],
   ["No login needed.", "No login needed", "Excluded"],
   ["Our previous website had a chatbot.", "chatbot", "Unclear"],
-  ["Could you add a contact form?", "contact form", "Unclear"],
-  ["Include checkout if we have time.", "checkout", "Unclear"],
+  // A polite request can be explicit after context review. Keywords still confirm nothing.
+  ["Could you add a contact form?", "contact form", "Confirmed"],
+  [
+    "Include checkout if we have time.",
+    "checkout",
+    "Unclear",
+    "Include checkout if we have time",
+  ],
   ["We need a blog. Actually remove the blog.", "blog", "Unclear"],
   ["Our budget is ₹40,000.", "Our budget is ₹40,000", "Confirmed"],
   ["Deadline is 12 January.", "Deadline is 12 January", "Confirmed"],
@@ -24,9 +35,17 @@ const cases = [
   ],
   ["Add a menu page and a contact form.", "menu page", "Confirmed"],
 ];
-it.each(cases)("%s → %s %s", (text, quote, status) => {
-  expect(local(text, "Website")).toContainEqual(
-    expect.objectContaining({ quote, status }),
+it.each(cases)("%s → %s %s", (text, quote, status, evidence = quote) => {
+  const hint = local(text, "Website").find((r) => r.quote === quote)!;
+  expect(hint.status).toBe("Unclear");
+  const verdict =
+    status === "Excluded"
+      ? "excluded"
+      : status === "Confirmed"
+        ? "explicit"
+        : "uncertain";
+  expect(verify(text, [{ key: hint.key, quote, verdict }])).toContainEqual(
+    expect.objectContaining({ quote: evidence, status }),
   );
 });
 it("rejects invented evidence", () =>
@@ -49,8 +68,14 @@ it("has 7 and 10 distinct decisions", () => {
   expect(summarize("", detect("website"), []).open).toHaveLength(10);
 });
 function mock(...calls: unknown[]) {
+  vi.stubEnv("AI_PROVIDER", "anthropic");
+  vi.stubEnv("ANTHROPIC_MODEL", "mock-model");
+  vi.stubEnv("ANTHROPIC_API_KEY", "fake");
   const fetch = vi.fn(async () =>
-    Response.json({ content: [{ text: JSON.stringify(calls.shift()) }] }),
+    Response.json({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify(calls.shift()) }],
+    }),
   );
   vi.stubGlobal("fetch", fetch);
   return fetch;
@@ -72,7 +97,9 @@ it("checks context and rejects fabricated quotes before the second call", async 
 });
 it("does not confirm if a verdict is missing", async () => {
   mock({ items: [{ key: "type", quote: "logo" }] }, { checks: [] });
-  expect((await analyze("Need a logo", "General"))[0].status).toBe("Unclear");
+  await expect(analyze("Need a logo", "General")).rejects.toMatchObject({
+    code: "context_failed",
+  });
 });
 it("rejects malformed data", async () => {
   mock({ items: [{}] });
@@ -100,7 +127,12 @@ it("does not confuse maybe or marketing with a month", () => {
     "Website",
   );
   expect(rows.some((i) => i.key === "deadline")).toBe(false);
-  expect(local("Launch by May 12.", "Website")[0].status).toBe("Confirmed");
+  const text = "Launch by May 12.";
+  expect(local(text, "Website")[0].status).toBe("Unclear");
+  expect(
+    verify(text, [{ key: "deadline", quote: "May 12", verdict: "explicit" }])[0]
+      .status,
+  ).toBe("Confirmed");
 });
 it("flags both conflicting budgets", () => {
   const rows = local("Budget is ₹500. Budget is ₹900.", "General");
@@ -109,7 +141,18 @@ it("flags both conflicting budgets", () => {
 it("keeps optional items out of deliverables", () => {
   const text =
     "Need a website. Add a contact form. Maybe online ordering. No login.";
-  const { brief } = draft(text, "Website", local(text, "Website"));
+  expect(draft(text, "Website", local(text, "Website")).brief).not.toContain(
+    "☐",
+  );
+  const { brief } = draft(
+    text,
+    "Website",
+    verify(text, [
+      { key: "features", quote: "contact form", verdict: "explicit" },
+      { key: "features", quote: "online ordering", verdict: "uncertain" },
+      { key: "features", quote: "No login", verdict: "excluded" },
+    ]),
+  );
   expect(brief).toContain("☐ contact form");
   expect(brief).not.toContain("☐ online ordering");
   expect(brief).not.toContain("☐ login");

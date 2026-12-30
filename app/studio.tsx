@@ -1,4 +1,5 @@
 "use client";
+import { assemble, toItems } from "../lib/result";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
@@ -54,7 +55,7 @@ const examples = [
   },
 ];
 const steps = ["Request", "Review", "Brief"];
-export default function Studio({ ai }: { ai: boolean }) {
+export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const [text, setText] = useState(""),
     [ranges, setRanges] = useState<[number, number][]>([]),
     [type, setType] = useState<Template | "Auto">("Auto");
@@ -62,6 +63,7 @@ export default function Studio({ ai }: { ai: boolean }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState("");
+  const [notices, setNotices] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]),
     [focus, setFocus] = useState<Item>(),
     [read, setRead] = useState<number[]>([]);
@@ -77,7 +79,7 @@ export default function Studio({ ai }: { ai: boolean }) {
     text,
   );
   const template = type === "Auto" ? detect(masked) : type;
-  const { open, unused } = summarize(masked, template, items);
+  const { open, unused, missing } = summarize(masked, template, items);
   const original = draft(masked, template, items);
   const changed = brief !== original.brief || questions !== original.questions;
   useEffect(() => {
@@ -125,26 +127,31 @@ export default function Studio({ ai }: { ai: boolean }) {
           body: JSON.stringify({ text: masked, template }),
           signal: AbortSignal.timeout(55000),
         });
-        if (res.status === 429) {
+        const result = await res.json();
+        if (!res.ok || result.ok === false) {
           setError(
-            "Too many requests. Wait a minute and try again, or use local rules.",
+            result.error?.message ||
+              "AI review failed. Your request is still here.",
           );
           return;
         }
-        if (!res.ok) throw Error();
-        rows = (await res.json()).items;
-      } else rows = local(masked, template);
+        rows = toItems(result);
+        setNotices(result.notices);
+      } else {
+        rows = local(masked, template);
+        setNotices(assemble(masked, template, rows, [], "keywords").notices);
+      }
       const d = draft(masked, template, rows);
       setItems(rows);
       setFocus(undefined);
       setRead([]);
       setBrief(d.brief);
       setQuestions(d.questions);
-      setMode(useAI ? "Claude + rules" : "Local rules");
+      setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
       setStep(1);
     } catch {
       setError(
-        "AI review failed. Your message is still here. Retry or use local rules.",
+        "AI review failed. Your message is still here. Retry or choose Keyword help.",
       );
     } finally {
       setBusy(false);
@@ -252,8 +259,10 @@ export default function Studio({ ai }: { ai: boolean }) {
         </p>
         <p>
           {ai
-            ? "AI review sends the redacted copy to our server and Anthropic for extraction and context review. Provider retention policies apply."
-            : "Local rules run in this browser. They look for English keywords and can miss context or mislabel requests."}{" "}
+            ? "AI review sends the message, including any details you leave visible, to our server and " +
+              (ai === "Claude" ? "Anthropic" : ai) +
+              " for extraction and context review. Provider retention policies apply."
+            : "Keyword help runs in this browser. It flags possible matches and confirms nothing."}{" "}
           This app does not save your messages. Refreshing clears the draft.
         </p>
       </dialog>
@@ -371,13 +380,23 @@ export default function Studio({ ai }: { ai: boolean }) {
                 <small>
                   <LockKeyhole />
                   {ai
-                    ? "Redact private details before sending to Claude"
-                    : "Local rules · Stays in your browser"}
+                    ? "Redact private details before sending to " + ai
+                    : "AI unavailable · Choose Keyword help"}
                 </small>
                 <button
+                  disabled={busy || !masked.replaceAll("█", "").trim()}
+                  onClick={() => run(false)}
+                >
+                  Keyword help
+                </button>
+                <button
+                  hidden={
+                    typeof window !== "undefined" &&
+                    window.location.protocol === "file:"
+                  }
                   className="primary"
                   disabled={busy || !masked.replaceAll("█", "").trim()}
-                  onClick={() => run(ai)}
+                  onClick={() => run(true)}
                 >
                   {busy ? (
                     <>
@@ -386,21 +405,14 @@ export default function Studio({ ai }: { ai: boolean }) {
                     </>
                   ) : (
                     <>
-                      {error && ai ? "Retry" : "Analyse request"}
+                      {error ? "Retry" : "Analyse request"}
                       <ArrowRight />
                     </>
                   )}
                 </button>
               </div>
             </section>
-            {error && (
-              <p role="alert">
-                {error}{" "}
-                {ai && (
-                  <button onClick={() => run(false)}>Use local rules</button>
-                )}
-              </p>
-            )}
+            {error && <p role="alert">{error} </p>}
             {!!ranges.length && (
               <p>Editing is paused until you undo all redactions.</p>
             )}
@@ -463,9 +475,12 @@ export default function Studio({ ai }: { ai: boolean }) {
                   {step === 1 ? "Review the request" : "Your project brief"}
                 </h1>
                 <small>
+                  {notices.map((n) => (
+                    <span key={n}>{n} </span>
+                  ))}
                   {template} · {mode} ·{" "}
-                  {mode === "Local rules"
-                    ? "Keyword matches can miss context. Verify each item."
+                  {mode === "Keyword help"
+                    ? "Nothing is confirmed."
                     : "Check the wording before sharing."}
                 </small>
               </div>
@@ -525,7 +540,7 @@ export default function Studio({ ai }: { ai: boolean }) {
                     <h2>Open decisions · {open.length}</h2>
                     {open.map((o) => (
                       <div className="line between" key={o.key}>
-                        {fields[o.key][0]}
+                        {o.label}
                         <small>
                           {
                             [
@@ -576,15 +591,13 @@ export default function Studio({ ai }: { ai: boolean }) {
                   <section>
                     <h2>
                       <CircleDashed />
-                      Missing · {open.filter((o) => o.missing).length}
+                      Missing · {missing.length}
                     </h2>
-                    {open
-                      .filter((o) => o.missing)
-                      .map((o) => (
-                        <p className="line" key={o.key}>
-                          {fields[o.key][0]} — To be confirmed
-                        </p>
-                      ))}
+                    {missing.map((label) => (
+                      <p className="line" key={label}>
+                        {label} — To be confirmed
+                      </p>
+                    ))}
                   </section>
                   <section>
                     <h2>Not reviewed yet · {unused.length - read.length}</h2>
