@@ -65,6 +65,22 @@ try {
     );
     await page.getByText("Original request").waitFor();
     await shot(1);
+    await page.getByText(/blockers? open/).waitFor();
+    assert.equal(await page.locator(".legend span").count(), 3);
+    const style = await page
+      .locator(".source ." + (process.env.CHECK_AI === "1" ? "solid" : "wavy"))
+      .first()
+      .evaluate((el) => getComputedStyle(el).textDecorationStyle);
+    assert.equal(style, process.env.CHECK_AI === "1" ? "solid" : "wavy");
+    if (process.env.CHECK_AI !== "1")
+      assert.equal(
+        await page
+          .locator(".source .unused")
+          .first()
+          .evaluate((el) => getComputedStyle(el).textDecorationStyle),
+        "dotted",
+      );
+
     await btn(/contact form/i);
     assert.equal(await page.locator("mark").textContent(), "contact form");
     await btn("Edit brief");
