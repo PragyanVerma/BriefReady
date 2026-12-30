@@ -22,7 +22,14 @@ export function sentences(text: string) {
         (/\d/.test(text[i - 1] || "") && /\d/.test(text[i + 1] || "")))
     )
       continue;
-    push(i + m[0].length);
+    let end = i + m[0].length;
+    while (
+      end < text.length &&
+      /["'’”»]/.test(text[end]) &&
+      !/\s/.test(text[end - 1])
+    )
+      end++;
+    push(end);
   }
   push(text.length);
   return parts;
@@ -80,8 +87,14 @@ export function budgetReason(q: string) {
 // A sentence is evidence only when it occurs verbatim and uniquely identifies the quote.
 export function locate(text: string, quote: string, sentence?: string) {
   const first = text.indexOf(quote);
+  const inner = (line: string) =>
+    /^(?:"[^"]+"|'[^']+'|“[^”]+”|‘[^’]+’)$/.test(line)
+      ? line.slice(1, -1)
+      : line;
   const scopes = sentences(text).filter(
-    (s) => s.body.includes(quote) && (!sentence || s.body === sentence),
+    (s) =>
+      s.body.includes(quote) &&
+      (!sentence || inner(s.body) === inner(sentence)),
   );
   if (scopes.length === 1) {
     const { start, body } = scopes[0];

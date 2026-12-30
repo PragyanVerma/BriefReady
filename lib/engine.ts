@@ -187,6 +187,9 @@ export function verify(text: string, proposals: Proposal[]) {
     const c = context(text, start, end);
     if (
       unsafe.test(c) ||
+      /^(?:please\s+)?(?:prepare|draft|generate|create|write|produce)\s+(?:(?:a|the|my)\s+)?(?:project\s+)?brief\b.*\b(?:missing|unclear|gaps|clarification)\b/i.test(
+        c,
+      ) ||
       !sentences(text).some((s) => s.start <= start && s.end >= end)
     )
       continue;
@@ -323,6 +326,35 @@ export function verify(text: string, proposals: Proposal[]) {
     i.status = "Unclear";
     i.reason = "Check potentially conflicting statements.";
   }
+  const paid = items.filter(
+    (i) =>
+      i.status !== "Excluded" &&
+      /\bpaid\b/i.test(i.quote) &&
+      !/\b(?:no|not|without)\b/i.test(i.quote) &&
+      /\b(?:hosting|domains?|licenses?|subscriptions?|services?|plugins?)\b/i.test(
+        i.quote,
+      ),
+  );
+  for (const limit of items) {
+    if (
+      limit.key !== "budget" ||
+      !paid.length ||
+      !/\b(?:free|zero[ -]cost|no cost|no recurring|not .*recurring)\b/i.test(
+        limit.quote,
+      ) ||
+      /\b(?:trial|free tier|not free)\b/i.test(limit.quote)
+    )
+      continue;
+    const service = paid.find((i) => i !== limit);
+    if (!service) continue;
+    limit.status = "Unclear";
+    limit.reason =
+      "Possible cost conflict with “" +
+      service.quote +
+      "”. Who pays and how often is unresolved.";
+    limit.question =
+      "Which one-time costs, recurring charges or transaction fees, if any, can you cover?";
+  }
   return items.sort((a, b) => a.start - b.start);
 }
 export function local(text: string, template: Template) {
@@ -367,6 +399,28 @@ export function summarize(text: string, template: Template, items: Item[]) {
   const keys = [
     ...new Set([...templates[template], ...items.map((i) => i.key)]),
   ];
+  const mobile =
+    template === "General" &&
+    items.some(
+      (i) =>
+        i.key === "type" &&
+        i.status === "Confirmed" &&
+        /\b(?:mobile|android|ios) app(?:lication)?\b/i.test(i.quote),
+    );
+  const platform = items.some(
+    (i) =>
+      i.status === "Confirmed" &&
+      /\b(?:android|ios|iphone|cross-platform)\b/i.test(i.quote),
+  );
+  const business = items.some(
+    (i) =>
+      i.key === "other" &&
+      i.status === "Confirmed" &&
+      !/^(?:(?:for|of)\s+)?(?:(?:my|our|the|a)\s+)?(?:business|company|organization|organisation)[.!]?$/i.test(
+        i.quote,
+      ) &&
+      !/\b(?:android|ios|iphone|cross-platform)\b/i.test(i.quote),
+  );
   const open = keys
     .flatMap((key) => {
       const rows = items.filter((i) => i.key === key);
@@ -378,7 +432,23 @@ export function summarize(text: string, template: Template, items: Item[]) {
             context(text, i.start, i.end),
           ),
         );
-      if (rows.length && !uncertain.length && !partial) return [];
+      const needPlatform = mobile && key === "deliverables" && !platform;
+      if (rows.length && !uncertain.length && !partial && !needPlatform)
+        return [];
+      const cost = uncertain.find((i) =>
+        i.reason.startsWith("Possible cost conflict"),
+      );
+      const label =
+        mobile && key === "deliverables"
+          ? [
+              !rows.length || partial ? "Core features" : "",
+              needPlatform ? "target platform" : "",
+            ]
+              .filter(Boolean)
+              .join(" and ") || fields[key][0]
+          : mobile && key === "audience" && !business
+            ? "Business type, audience & purpose"
+            : fields[key][0];
       const priority = [
         "type",
         "pages",
@@ -415,13 +485,36 @@ export function summarize(text: string, template: Template, items: Item[]) {
       return [
         {
           key,
-          priority,
-          question: uncertain[0]?.question ?? standard,
+          label,
+          costConflict: Boolean(cost),
+          priority: cost ? 0 : mobile && key === "audience" ? 0 : priority,
+          question:
+            cost?.question ??
+            (mobile && key === "deliverables"
+              ? [
+                  !rows.length || partial
+                    ? "Which features must the app have at launch?"
+                    : "",
+                  needPlatform ? "Should it run on Android, iOS or both?" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || standard
+              : mobile && key === "audience"
+                ? business
+                  ? "Who should the app serve and what should they do?"
+                  : "What does your business do and which customers should the app serve?"
+                : (uncertain[0]?.question ?? standard)),
           missing: !rows.length || (partial && !uncertain.length),
         },
       ];
     })
-    .sort((a, b) => a.priority - b.priority);
+    .sort(
+      (a, b) =>
+        a.priority - b.priority ||
+        (a.priority === 0
+          ? Number(b.key === "budget") - Number(a.key === "budget")
+          : 0),
+    );
   const unused = sentences(text)
     .filter(
       (s) =>
@@ -474,11 +567,18 @@ export function draft(text: string, template: Template, items: Item[]) {
           : "None flagged"),
       "OPEN DECISIONS\n" +
         (open.length
-          ? bullets(open.map((o) => fields[o.key][0] + ": To be confirmed"))
+          ? bullets(open.map((o) => o.label + ": To be confirmed"))
           : "None flagged"),
     ].join("\n\n"),
     questions: open
-      .slice(0, items.some((i) => i.key === "type") ? 5 : 1)
+      .slice(
+        0,
+        items.some((i) => i.key === "type")
+          ? 5
+          : open.some((o) => o.costConflict)
+            ? 2
+            : 1,
+      )
       .map((o, i) => i + 1 + ". " + o.question)
       .join("\n"),
   };

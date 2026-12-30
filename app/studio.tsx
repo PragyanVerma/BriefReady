@@ -540,7 +540,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                     <h2>Open decisions · {open.length}</h2>
                     {open.map((o) => (
                       <div className="line between" key={o.key}>
-                        {fields[o.key][0]}
+                        {o.label}
                         <small>
                           {
                             [
@@ -597,7 +597,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                       .filter((o) => o.missing)
                       .map((o) => (
                         <p className="line" key={o.key}>
-                          {fields[o.key][0]} — To be confirmed
+                          {o.label} — To be confirmed
                         </p>
                       ))}
                   </section>

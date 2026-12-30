@@ -73,7 +73,8 @@ export function assemble(
       status: !row ? "Confirmed" : row.missing ? "Missing" : "Unclear",
       priority:
         priority[
-          index < 4 ? 0 : index < (template === "Website" ? 8 : 6) ? 1 : 2
+          row?.priority ??
+            (index < 4 ? 0 : index < (template === "Website" ? 8 : 6) ? 1 : 2)
         ],
       findingIds,
       note:
@@ -86,7 +87,7 @@ export function assemble(
     (f) => f.decision === "type" && f.status === "Confirmed",
   );
   const questions: Question[] = open
-    .filter((o) => !unknown || o.key === "type")
+    .filter((o) => !unknown || o.key === "type" || o.costConflict)
     .map((o, i) => {
       const unclear = ids(o.key, true);
       return {
