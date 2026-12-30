@@ -183,6 +183,20 @@ try {
     await btn("New brief");
     await input.fill("Build a website. Meet our team in Pune.");
     await btn("Keyword help");
+    await page.getByText(/Partly quoted sentences/).click();
+    const sentence = page
+      .locator(".sentence")
+      .filter({ hasText: "Build a website." });
+    assert(
+      (await sentence.locator(".unused").first().textContent()).includes(
+        "Build a",
+      ),
+    );
+    await sentence.click();
+    assert.equal(
+      await page.locator(".source mark").textContent(),
+      "Build a website.",
+    );
     const card = page.locator(".finding").first();
     await card.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByLabel("Finding wording").fill("A shop");

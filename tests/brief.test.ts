@@ -92,3 +92,19 @@ it("retains edits and discloses overrides without changing the original", () => 
   expect(formatBrief(updated)).toContain("Label set by you");
   expect(doc.result.findings[2].status).toBe("Unclear");
 });
+import { parts } from "../lib/evidence-view";
+it("slices whole passages at verified offsets and retains qualifiers", () => {
+  const input = "Maybe a site for our café.";
+  const f = {
+    ...result.findings[0],
+    quote: "site",
+    span: { start: 8, end: 12 },
+  };
+  const ranges = parts({ start: 0, end: input.length }, [f]);
+  expect(ranges.map((r) => input.slice(r.start, r.end))).toEqual([
+    "Maybe a ",
+    "site",
+    " for our café.",
+  ]);
+  expect(ranges.map((r) => r.state)).toEqual(["unused", "Confirmed", "unused"]);
+});

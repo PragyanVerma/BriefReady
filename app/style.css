@@ -614,3 +614,11 @@ dialog p,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.sentence {
+  white-space: pre-wrap;
+  display: block;
+}
+.unused {
+  text-decoration: underline dotted #66756e 2px;
+  text-underline-offset: 4px;
+}

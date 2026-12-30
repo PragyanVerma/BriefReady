@@ -1,3 +1,4 @@
+import { parts } from "../lib/evidence-view";
 import { useState } from "react";
 import {
   CircleCheck,
@@ -32,6 +33,35 @@ export function Review({
   const [editing, setEditing] = useState("");
   const { result, text } = doc;
   const open = result.decisions.filter((d) => d.status !== "Confirmed");
+  const passages = result.passages.map((p) => ({
+    ...p,
+    pieces: parts(p.span, result.findings),
+  }));
+  const partial = passages.filter(
+    (p) =>
+      p.state === "Referenced" &&
+      p.pieces.some(
+        (piece) =>
+          piece.state === "unused" &&
+          /[\p{L}\p{N}]/u.test(text.slice(piece.start, piece.end)),
+      ),
+  );
+  function sentence(p: (typeof passages)[number]) {
+    return (
+      <button className="row sentence" onClick={() => select(p.span)}>
+        <span>
+          {p.pieces.map((piece) => (
+            <span
+              className={piece.state === "unused" ? "unused" : ""}
+              key={piece.start}
+            >
+              {text.slice(piece.start, piece.end)}
+            </span>
+          ))}
+        </span>
+      </button>
+    );
+  }
   return (
     <div className="split">
       <aside>
@@ -176,7 +206,7 @@ export function Review({
             ))}
           </div>
           <small>Full coverage of the text is not full understanding.</small>
-          {result.passages
+          {passages
             .filter((p) => p.state !== "Referenced")
             .map((p) => (
               <div key={p.id} className="passage line">
@@ -184,9 +214,7 @@ export function Review({
                   {p.state}
                   {p.flag && " · " + p.flag}
                 </small>
-                <button className="row" onClick={() => select(p.span)}>
-                  {text.slice(p.span.start, p.span.end)}
-                </button>
+                {sentence(p)}
                 <div className="controls">
                   {(p.state === "Not reviewed yet"
                     ? (["Use it", "Mark read", "Dismiss"] as const)
@@ -203,6 +231,26 @@ export function Review({
                 </div>
               </div>
             ))}
+          {!!partial.length && (
+            <details>
+              <summary>Partly quoted sentences ({partial.length})</summary>
+              <small>
+                Dotted words are outside the quotes. Check the full sentence for
+                context.
+              </small>
+              {partial.map((p) => (
+                <div key={p.id} className="passage line">
+                  {sentence(p)}
+                  <button
+                    className="small"
+                    onClick={() => update(passageAction(doc, p.id, "Reopen"))}
+                  >
+                    Review whole passage
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
         </section>
         <button className="primary" onClick={edit}>
           Edit brief <ArrowRight />
