@@ -351,7 +351,7 @@ export function verify(text: string, proposals: Proposal[]) {
     limit.reason =
       "Possible cost conflict with “" +
       service.quote +
-      "”. Who pays and how often is unresolved.";
+      "”. A setup fee is paid once, a renewal repeats, and a transaction fee depends on sales. Confirm which apply and who pays.";
     limit.question =
       "Which one-time costs, recurring charges or transaction fees, if any, can you cover?";
   }
@@ -416,10 +416,19 @@ export function summarize(text: string, template: Template, items: Item[]) {
     (i) =>
       i.key === "other" &&
       i.status === "Confirmed" &&
+      !/\b(?:business|company|professional|customers|brief|missing)\b/i.test(
+        i.quote.replace(/\w+ (?:business|company)$/i, ""),
+      ) &&
       !/^(?:(?:for|of)\s+)?(?:(?:my|our|the|a)\s+)?(?:business|company|organization|organisation)[.!]?$/i.test(
         i.quote,
       ) &&
       !/\b(?:android|ios|iphone|cross-platform)\b/i.test(i.quote),
+  );
+  const target = items.some(
+    (i) =>
+      i.key === "audience" &&
+      i.status === "Confirmed" &&
+      !/\b(?:increase|attract|improve|grow|boost)\b/i.test(i.quote),
   );
   const open = keys
     .flatMap((key) => {
@@ -433,7 +442,13 @@ export function summarize(text: string, template: Template, items: Item[]) {
           ),
         );
       const needPlatform = mobile && key === "deliverables" && !platform;
-      if (rows.length && !uncertain.length && !partial && !needPlatform)
+      if (
+        rows.length &&
+        !uncertain.length &&
+        !partial &&
+        !needPlatform &&
+        !(mobile && key === "audience" && (!business || !target))
+      )
         return [];
       const cost = uncertain.find((i) =>
         i.reason.startsWith("Possible cost conflict"),
@@ -471,7 +486,7 @@ export function summarize(text: string, template: Template, items: Item[]) {
         rows.some(
           (r) =>
             r.status === "Confirmed" &&
-            /\b(?:staff|employees?|admins?)\b/i.test(r.quote),
+            /\b(?:staff|employees?|admins?(?! dashboard))\b/i.test(r.quote),
         ) && /\b(?:log[ -]?in|sign[ -]?in)\b/i.test(text);
       const standard = staff
         ? "What should staff be able to do after signing in?"
@@ -485,11 +500,33 @@ export function summarize(text: string, template: Template, items: Item[]) {
       return [
         {
           key,
-          label,
+          label:
+            key === "features" && partial && rows.length && !uncertain.length
+              ? "Additional functionality"
+              : label,
+          gaps:
+            mobile && key === "deliverables"
+              ? [
+                  ...(!rows.length ? ["Core features"] : []),
+                  ...(needPlatform ? ["Target platform"] : []),
+                ]
+              : mobile && key === "audience"
+                ? [
+                    ...(!business ? ["Business type"] : []),
+                    ...(!target ? ["Target audience"] : []),
+                  ]
+                : undefined,
           costConflict: Boolean(cost),
           priority: cost ? 0 : mobile && key === "audience" ? 0 : priority,
           question:
             cost?.question ??
+            (key === "features" &&
+            partial &&
+            rows.length &&
+            !uncertain.length &&
+            !staff
+              ? "Which additional features, if any, are required for launch?"
+              : undefined) ??
             (mobile && key === "deliverables"
               ? [
                   !rows.length || partial
@@ -500,11 +537,15 @@ export function summarize(text: string, template: Template, items: Item[]) {
                   .filter(Boolean)
                   .join(" ") || standard
               : mobile && key === "audience"
-                ? business
-                  ? "Who should the app serve and what should they do?"
-                  : "What does your business do and which customers should the app serve?"
+                ? target && !business
+                  ? "What does your business do?"
+                  : business
+                    ? "Who should the app serve and what should they do?"
+                    : "What does your business do and which customers should the app serve?"
                 : (uncertain[0]?.question ?? standard)),
-          missing: !rows.length || (partial && !uncertain.length),
+          missing:
+            !rows.length || (key === "pages" && partial && !uncertain.length),
+          incomplete: partial && rows.length > 0 && !uncertain.length,
         },
       ];
     })
@@ -522,7 +563,8 @@ export function summarize(text: string, template: Template, items: Item[]) {
         !items.some((i) => i.start >= s.start && i.end <= s.end),
     )
     .map((s) => s.body);
-  return { open, unused };
+  const missing = open.flatMap((o) => o.gaps ?? (o.missing ? [o.label] : []));
+  return { open, unused, missing };
 }
 export function useful(body: string) {
   return !/^(?:hi|hey|hello|thank you|thanks|and|but|or|also|please)[\s,;.!?]*$/i.test(
@@ -567,7 +609,13 @@ export function draft(text: string, template: Template, items: Item[]) {
           : "None flagged"),
       "OPEN DECISIONS\n" +
         (open.length
-          ? bullets(open.map((o) => o.label + ": To be confirmed"))
+          ? bullets(
+              open.flatMap((o) =>
+                (o.gaps?.length ? o.gaps : [o.label]).map(
+                  (label) => label + ": To be confirmed",
+                ),
+              ),
+            )
           : "None flagged"),
     ].join("\n\n"),
     questions: open

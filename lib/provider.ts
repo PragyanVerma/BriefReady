@@ -47,6 +47,7 @@ function responseText(raw: unknown) {
 export function reviewBudget() {
   return {
     signal: AbortSignal.timeout(49000),
+    usage: { calls: 0, tokens: 0, reported: 0 },
     retries: process.env.EVALUATE ? 0 : 1,
   };
 }
@@ -153,6 +154,12 @@ export async function ask(
   );
   try {
     const raw = await res.json();
+    budget.usage.calls++;
+    const tokens = raw?.usage?.total_tokens;
+    if (Number.isSafeInteger(tokens) && tokens >= 0) {
+      budget.usage.tokens += tokens;
+      budget.usage.reported++;
+    }
     let answer: string;
     if (!adaption) {
       if (raw.stop_reason !== "end_turn") throw Error();

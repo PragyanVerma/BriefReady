@@ -84,9 +84,11 @@ export function budgetReason(q: string) {
     : "Which currency applies to this amount?";
 }
 
-// A sentence is evidence only when it occurs verbatim and uniquely identifies the quote.
+// A sentence hint can disambiguate repeats. A unique source span needs no hint.
 export function locate(text: string, quote: string, sentence?: string) {
   const first = text.indexOf(quote);
+  if (first >= 0 && text.indexOf(quote, first + 1) < 0)
+    return { start: first, ambiguous: false };
   const inner = (line: string) =>
     /^(?:"[^"]+"|'[^']+'|“[^”]+”|‘[^’]+’)$/.test(line)
       ? line.slice(1, -1)
@@ -94,7 +96,9 @@ export function locate(text: string, quote: string, sentence?: string) {
   const scopes = sentences(text).filter(
     (s) =>
       s.body.includes(quote) &&
-      (!sentence || inner(s.body) === inner(sentence)),
+      (!sentence ||
+        inner(s.body).replace(/\s+/g, " ").replace(/[.!]$/, "") ===
+          inner(sentence.trim()).replace(/\s+/g, " ").replace(/[.!]$/, "")),
   );
   if (scopes.length === 1) {
     const { start, body } = scopes[0];

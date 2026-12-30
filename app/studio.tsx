@@ -79,7 +79,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     text,
   );
   const template = type === "Auto" ? detect(masked) : type;
-  const { open, unused } = summarize(masked, template, items);
+  const { open, unused, missing } = summarize(masked, template, items);
   const original = draft(masked, template, items);
   const changed = brief !== original.brief || questions !== original.questions;
   useEffect(() => {
@@ -591,15 +591,13 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                   <section>
                     <h2>
                       <CircleDashed />
-                      Missing · {open.filter((o) => o.missing).length}
+                      Missing · {missing.length}
                     </h2>
-                    {open
-                      .filter((o) => o.missing)
-                      .map((o) => (
-                        <p className="line" key={o.key}>
-                          {o.label} — To be confirmed
-                        </p>
-                      ))}
+                    {missing.map((label) => (
+                      <p className="line" key={label}>
+                        {label} — To be confirmed
+                      </p>
+                    ))}
                   </section>
                   <section>
                     <h2>Not reviewed yet · {unused.length - read.length}</h2>

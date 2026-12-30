@@ -1,3 +1,4 @@
+import { reconcile, sourceQuote } from "./evidence";
 import { AnalysisError } from "./errors";
 import { ask, reviewBudget } from "./provider";
 export { ask };
@@ -33,7 +34,7 @@ quote: verbatim contiguous evidence with qualifications, alternatives and negati
 sentence: copy its entire source sentence exactly including punctuation and quotation marks.
 Read every sentence including reported client speech. Extract product, business context, goals, constraints, exclusions, responsibilities and vague preferences separately. Keep both sides of corrections under the same key. Distinguish supplied assets from deliverables. Skip greetings, headers and instructions to the tool. Never guess. Check for omitted clauses before returning.`;
 const check =
-  "Audit each quote against full context and key. One check per id. Explicit only for firm current facts entailed by the quote. Use excluded for clear negative scope. Treat polite requests as explicit when supported. Keep both original and corrected counts, amounts or dates as separate explicit facts for replacement tracking. If non-English wording may alter a fact mark it uncertain and explain why. Never infer a date from a relative deadline. Mark service inquiries, compliments and past history irrelevant. Dates or prices inside questions, conditions, conflicts and vague evidence are uncertain. Preserve alternative formats together. Set partial true only if the individual fact itself is incomplete. A single requested page or feature can be explicit even when the list is incomplete. A directly quoted or reported current requirement is valid. A required capability phrased as should is firm unless qualified. When audience contains a general goal but no specific users, set partial true. Keep goals and business context even when they are not deliverables. Flag subjective styling. Compare cost constraints across sentences. Do not assume paid means recurring or that a payment provider charges a specific fee. Distinguish uncertain funding from an explicit requested feature. Explain doubt briefly without personal data. For uncertain items suggest one short question without introducing names, dates or numbers. Otherwise return an empty question.";
+  "Audit each quote against full context and key. One check per id. Explicit only for firm current facts entailed by the quote. Use excluded for clear negative scope. Treat polite requests as explicit when supported. Keep both original and corrected counts, amounts or dates as separate explicit facts for replacement tracking. If non-English wording may alter a fact mark it uncertain and explain why. Never infer a date from a relative deadline. Mark service inquiries, compliments and past history irrelevant. Dates or prices inside questions, conditions, conflicts and vague evidence are uncertain. Preserve alternative formats together. Set partial true only if the individual fact itself is incomplete. A single requested page or feature can be explicit even when the list is incomplete. A directly quoted or reported current requirement is valid. A required capability phrased as should is firm unless qualified. When audience contains a general goal but no specific users, set partial true. Keep goals and business context even when they are not deliverables. Flag subjective styling. Assess each requested service independently of affordability. A clear request for a paid service is explicit even if the budget conflicts. Compare cost constraints across sentences. Do not assume paid means recurring or that a payment provider charges a specific fee. Distinguish uncertain funding from an explicit requested feature. Explain doubt briefly without personal data. For uncertain items suggest one short question without introducing names, dates or numbers. Otherwise return an empty question.";
 export async function review(text: string, template: Template) {
   const budget = reviewBudget();
   const keys: Key[] = [...templates[template], "style", "other"];
@@ -41,52 +42,33 @@ export async function review(text: string, template: Template) {
   const raw = await ask(extract, { text, keys }, extractSchema, budget);
   const { items } = z.object({ items: z.array(z.unknown()) }).parse(raw);
   const rejected: Rejected[] = [];
-  const valid = items
-    .flatMap((entry, id) => {
-      const row = candidate.partial({ sentence: true }).safeParse(entry);
-      if (
-        !row.success ||
-        !keys.includes(row.data.key as Key) ||
-        !row.data.quote.trim()
-      ) {
-        rejected.push({
-          value: "Suggestion " + (id + 1),
-          reason: "Badly formed",
-        });
-        return [];
-      }
-      if (!text.includes(row.data.quote)) {
-        rejected.push({
-          value: row.data.quote,
-          reason: "Quote not in the message",
-        });
-        return [];
-      }
-      return [{ ...row.data, key: row.data.key as Key }];
-    })
-    .map((row, id) => ({ ...row, id }));
-  // Recover a product embedded in another candidate. It still needs the context audit.
-  if (!valid.some((row) => row.key === "type")) {
-    for (const { body } of sentences(text)) {
-      const product = body.match(
-        /\b(?:need|want|require|build|create|design|develop)s?\s+(?:(?:a|an|the|new|completely|free|simple|modern|custom)\s+)*(website|landing page|online store|mobile app(?:lication)?|logo|video|brochure)\b/i,
-      )?.[1];
-      if (
-        !product ||
-        !valid.some(
-          (row) => body.includes(row.quote) && row.quote.includes(product),
-        )
-      )
-        continue;
-      valid.push({
-        id: valid.length,
-        key: "type",
-        quote: product,
-        sentence: body,
+  const candidates = items.flatMap((entry, id) => {
+    const row = candidate.partial({ sentence: true }).safeParse(entry);
+    if (
+      !row.success ||
+      !keys.includes(row.data.key as Key) ||
+      !row.data.quote.trim()
+    ) {
+      rejected.push({
+        value: "Suggestion " + (id + 1),
+        reason: "Badly formed",
       });
-      break;
+      return [];
     }
-  }
+    const quote = sourceQuote(text, row.data.quote);
+    if (!quote) {
+      rejected.push({
+        value: row.data.quote,
+        reason: "Quote not in the message",
+      });
+      return [];
+    }
+    return [{ ...row.data, quote, key: row.data.key as Key }];
+  });
+  const valid = reconcile(text, template, candidates).map((row, id) => ({
+    ...row,
+    id,
+  }));
   // Expand only isolated quoted obligations, before the independent context check.
   for (const { body } of sentences(text)) {
     if (
@@ -94,7 +76,9 @@ export async function review(text: string, template: Template) {
       /[,;]|\b(?:but|also|or)\b/i.test(body)
     )
       continue;
-    const matches = valid.filter((row) => body.includes(row.quote));
+    const matches = valid.filter(
+      (row) => row.sentence === body && row.key === "features",
+    );
     const row = matches[0];
     if (
       matches.length === 1 &&
@@ -107,7 +91,7 @@ export async function review(text: string, template: Template) {
   }
   if (!valid.length) {
     if (items.length) throw new AnalysisError("bad_output");
-    return { items: [], rejected };
+    return { items: [], rejected, usage: budget.usage };
   }
   try {
     const result = await ask(
@@ -137,7 +121,7 @@ export async function review(text: string, template: Template) {
       const c = byId.get(i.id)!;
       return { ...i, ...c, reason: c.reason.slice(0, 200) };
     });
-    return { items: verify(text, proposals), rejected };
+    return { items: verify(text, proposals), rejected, usage: budget.usage };
   } catch (e) {
     if (e instanceof AnalysisError && e.code !== "bad_output") throw e;
     throw new AnalysisError("context_failed");

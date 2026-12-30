@@ -77,8 +77,9 @@ export function assemble(
             (index < 4 ? 0 : index < (template === "Website" ? 8 : 6) ? 1 : 2)
         ],
       findingIds,
-      note:
-        row?.missing && findingIds.length
+      note: row?.gaps?.length
+        ? "Missing: " + row.gaps.join(", ")
+        : row?.incomplete && findingIds.length
           ? "Some details are confirmed. The complete list is still open."
           : "",
     };

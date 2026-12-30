@@ -49,9 +49,15 @@ export async function POST(req: Request) {
   try {
     const { text, template } = parsed.data;
     const selected = template === "Auto" ? detect(text) : template;
-    const { items, rejected } = await review(text, selected);
+    const { items, rejected, usage } = await review(text, selected);
     return Response.json(assemble(text, selected, items, rejected, "ai"), {
-      headers: { "Cache-Control": "no-store" },
+      headers: {
+        "Cache-Control": "no-store",
+        "X-Brief-Calls": String(usage.calls),
+        ...(usage.calls && usage.calls === usage.reported
+          ? { "X-Brief-Tokens": String(usage.tokens) }
+          : {}),
+      },
     });
   } catch (e) {
     return fail(
