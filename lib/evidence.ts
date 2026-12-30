@@ -1,3 +1,4 @@
+import { negative, retain, doubtScope, history } from "./scope";
 import { sentences, locate } from "./text";
 import { unsafe, type Key, type Template } from "./engine";
 type Candidate = { key: Key; quote: string; sentence?: string };
@@ -35,6 +36,15 @@ export function reconcile(text: string, template: Template, rows: Candidate[]) {
     );
     if (s && !at.ambiguous) r.sentence = s.body;
     if (generic.test(r.quote)) continue;
+    // Counts must share a decision for the correction and conflict rules.
+    if (
+      template === "Website" &&
+      /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)[ -]pages?\b/i.test(
+        r.quote,
+      ) &&
+      ["features", "other"].includes(r.key)
+    )
+      r.key = "pages";
     if (r.key === "type" && s) {
       const name = product.exec(s.body)?.[1];
       if (
@@ -99,6 +109,7 @@ export function reconcile(text: string, template: Template, rows: Candidate[]) {
       )
         offer("other", context.replace(/^(?:a|an) /i, ""));
     }
+    separateTargets(body, feature, valid);
     if (
       /\b(?:if|maybe|might|could|no|not|without|unless|or|except|instead|optional|previously|old|previous|used to|but|either)\b/i.test(
         body,
@@ -192,4 +203,126 @@ export function reconcile(text: string, template: Template, rows: Candidate[]) {
           (r.key === "other" && p.quote === r.quote)),
     );
   });
+}
+// Propose literal, independent targets for the same context audit as extracted rows.
+// Only replace candidates contained in the new target or spanning both polarities.
+function separateTargets(body: string, feature: Key, valid: Candidate[]) {
+  const line = body.replace(/[.!;]+$/, "");
+  const same = (r: Candidate) => r.sentence === body;
+  function target(key: Key, quote: string) {
+    if (!quote || !body.includes(quote) || valid.length >= 64) return;
+    let index = valid.length;
+    for (let i = valid.length - 1; i >= 0; i--) {
+      const r = valid[i];
+      if (!same(r)) continue;
+      if (
+        quote.includes(r.quote) ||
+        (r.quote.includes(quote) &&
+          (r.key === key || (r.key !== "budget" && negative.test(r.quote))))
+      ) {
+        index = i;
+        valid.splice(i, 1);
+      }
+    }
+    valid.splice(index, 0, { key, quote, sentence: body });
+  }
+  if (
+    history.test(line) &&
+    negative.test(line) &&
+    !/\b(?:but|however)\b/i.test(line)
+  ) {
+    for (let i = valid.length - 1; i >= 0; i--)
+      if (same(valid[i])) valid.splice(i, 1);
+    return;
+  }
+  if (doubtScope.test(line)) {
+    if (!valid.some(same))
+      target(/\bbudget\b/i.test(line) ? "budget" : feature, line);
+    return;
+  }
+  if (retain.test(line) && !/[,;]|\b(?:and|but|however)\b/i.test(line)) {
+    target(feature, line);
+    return;
+  }
+  const products =
+    /\b(?:(?:e-commerce )?website|mobile app(?:lication)?|landing page|online store)\b/i;
+  const restricted = negative.test(line) || /\bnot only\b/i.test(line);
+  if (
+    restricted ||
+    /^(?:the |our )?(?:new )?(?:website|mobile app(?:lication)?) (?:should|must)\b/i.test(
+      line,
+    )
+  ) {
+    for (const m of line.matchAll(new RegExp(products.source, "gi"))) {
+      const prefix = line.slice(0, m.index);
+      if (
+        /^(?:the|our) $/i.test(prefix) &&
+        valid.some(
+          (r) =>
+            !same(r) &&
+            r.key === "type" &&
+            r.quote.toLowerCase().endsWith(m[0].toLowerCase()) &&
+            !negative.test(r.sentence ?? ""),
+        )
+      )
+        continue;
+      if (/\b(?:for|from|on|of|to) (?:our |the |my )?$/i.test(prefix)) continue;
+      if (
+        !prefix ||
+        /\b(?:build|need|want|create|develop|design|not|only|also|no|without|new|the)\b/i.test(
+          prefix,
+        )
+      )
+        target("type", m[0]);
+    }
+  }
+  if (!restricted) return;
+  const limit = line.match(
+    /\b(?:no|zero) (?:additional )?(?:costs?|charges?|fees?)\b/i,
+  );
+  if (limit) target("budget", limit[0]);
+  if (
+    /^(?:no need for|no|skip|exclude|remove|omit|never|do not|don['’]t)\s/i.test(
+      line,
+    ) &&
+    !/[;,]|\b(?:and|but|or|if|unless|have)\b/i.test(line) &&
+    !limit &&
+    !products.test(line) &&
+    !valid.some(same)
+  )
+    target(feature, line);
+  const groups = line.split(/,?\s+but\s+|,\s*(?=only\b)|\s+and\s+(?=with\b)/i);
+  for (const group of groups) {
+    const left = group.match(/^(.+?)\s+(?:without|with no|except)\s+/i)?.[1];
+    if (left) {
+      const positive = left.match(
+        /\b(?:support|include|allow|offer)\s+(.+)$/i,
+      )?.[1];
+      if (positive) target(feature, positive);
+    }
+    const tail = group.match(
+      /(?:^|\s)(without|with no|except|neither)\s+(.+)$/i,
+    );
+    if (
+      tail &&
+      !limit &&
+      !products.test(tail[2]) &&
+      !/\b(?:if|maybe|unless|but|include|add|only)\b/i.test(tail[2])
+    ) {
+      const phrases = tail[2].split(/\s+(?:or|nor)\s+/i);
+      if (phrases.length === 1) target(feature, tail[0].trim());
+      else
+        for (const phrase of phrases)
+          target(
+            feature,
+            phrase.replace(/\s+(?:is|are) (?:needed|required)$/i, ""),
+          );
+    }
+    if (
+      groups.length > 1 &&
+      /^(?:only for|no |include |add |allow |with )/i.test(group) &&
+      !products.test(group)
+    )
+      target(feature, group);
+  }
 }

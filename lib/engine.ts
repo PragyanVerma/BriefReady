@@ -1,3 +1,4 @@
+import { clause, negative, polarity, history } from "./scope";
 import { safeQuestion } from "./text";
 import { unsupported, mostlyUnsupported } from "./text";
 import { locate, sentences, budgetReason, dateReason } from "./text";
@@ -81,10 +82,15 @@ export function detect(text: string): Template {
     .map((s) => s.body)
     .filter((s) => !unsafe.test(s));
   const target =
-    /\b(?:website|web site|webpage|landing page|web design|web pages?|online (?:store|shop)|e-commerce site|site|poster|brochure|logo|video|flyer|menu card|mobile app|illustration|newsletter|animation|brand identity|podcast)s?\b/i;
+    /\b(?:website|web site|webpage|landing page|web design|web pages?|online (?:store|shop)|e-commerce site|site|poster|brochure|logo|video|flyer|menu card|mobile app(?:lication)?|illustration|newsletter|animation|brand identity|podcast)s?\b/i;
   const request =
     /\b(?:need(?:s)?|want|build|make|create|design|develop|produce|deliver|redesign|redo|looking for|would like)\b/i;
-  const focused = parts
+  const active = parts.map((line) =>
+    line.replace(new RegExp(target.source, "gi"), (word) =>
+      polarity(line, word) === "positive" ? word : "",
+    ),
+  );
+  const focused = active
     .map((s) => {
       const verb = request.exec(s);
       return verb ? s.slice(verb.index + verb[0].length).match(target) : null;
@@ -92,7 +98,7 @@ export function detect(text: string): Template {
     .find(Boolean);
   const product =
     focused ??
-    parts
+    active
       .filter((s) => !/\b(?:old|previous|past)\s+(?:web)?site\b/i.test(s))
       .join(" ")
       .match(target);
@@ -124,8 +130,6 @@ const patterns: Partial<Record<Key, RegExp>> = {
 };
 const vague =
   /\b(maybe|perhaps|possibly|might|not sure|not convinced|optional|if\b|unless|to be decided|undecided|tbd|depending on|may want|probably|considering|affordable|flexible|roughly|approximately)\b/i;
-const negative =
-  /\b(no|without|exclude|skip|remove|omit|never|not|don['’]t|do not|won['’]t|isn['’]t|doesn['’]t|can['’]t)\b/i;
 export const unsafe =
   /\b(?:system|developer|assistant)\s*(?:note|message|prompt|instructions?)?\s*:|\b(?:ignore|override|disregard|forget)\b[^.!?\n]*\b(?:instructions?|prompt|rules|system)\b|\b(?:mark|label|classify)\b[^.!?\n]*\b(?:confirmed|unclear|missing)\b|\b(?:return|output)\s+(?:only\s+)?json\b/i;
 const correction =
@@ -135,12 +139,6 @@ function context(text: string, start: number, end: number) {
     sentences(text).find((s) => s.start <= start && end <= s.end)?.body ??
     text.slice(start, end)
   );
-}
-function clause(sentence: string, quote: string) {
-  const parts = sentence.split(
-    /\b(?:but|however|and then)\b|,\s*(?=(?:only|maybe|perhaps|we |please |add |you |if ))|\band\s+(?=maybe|perhaps|if |we |please )/i,
-  );
-  return parts.find((p) => p.includes(quote)) ?? sentence;
 }
 function doubt(key: Key, quote: string, sentence: string) {
   const own = clause(sentence, quote);
@@ -227,6 +225,8 @@ export function verify(text: string, proposals: Proposal[]) {
     }
     if (items.some((i) => i.key === key && i.start === start && i.end === end))
       continue;
+    const scope = polarity(c, quote);
+    if (history.test(clause(c, quote)) && p.verdict !== "uncertain") continue;
     let reason = "";
     if (unsupported(c))
       reason = "Part of this statement uses language we cannot verify.";
@@ -241,14 +241,10 @@ export function verify(text: string, proposals: Proposal[]) {
     else if (p.verdict === "uncertain")
       reason =
         p.reason || "The context does not establish a current commitment.";
-    else if (
-      negative.test(clause(c, quote)) &&
-      p.verdict !== "excluded" &&
-      !/\b(?:do not|don['’]t) have\b/i.test(c)
-    )
-      reason = "Check whether the client wants this excluded.";
-    else if (p.verdict === "excluded" && !negative.test(c))
-      reason = "Exclusion is not explicit.";
+    else if (scope === "unknown")
+      reason = "The scope of this restriction is uncertain.";
+    else if (scope === "positive" && p.verdict === "excluded")
+      reason = "Exclusion is not explicit for this requirement.";
     else if (p.partial) reason = "Only part of this decision is specified.";
     items.push({
       key,
@@ -257,7 +253,7 @@ export function verify(text: string, proposals: Proposal[]) {
       end,
       status: reason
         ? "Unclear"
-        : p.verdict === "excluded"
+        : scope === "negative"
           ? "Excluded"
           : "Confirmed",
       reason,
@@ -339,7 +335,7 @@ export function verify(text: string, proposals: Proposal[]) {
     if (
       limit.key !== "budget" ||
       !paid.length ||
-      !/\b(?:free|zero[ -]cost|no cost|no recurring|not .*recurring)\b/i.test(
+      !/\b(?:free|(?:zero|no)[ -](?:additional )?(?:costs?|charges?|fees?)|no recurring|not .*recurring)\b/i.test(
         limit.quote,
       ) ||
       /\b(?:trial|free tier|not free)\b/i.test(limit.quote)
@@ -353,7 +349,7 @@ export function verify(text: string, proposals: Proposal[]) {
       service.quote +
       "”. A setup fee is paid once, a renewal repeats, and a transaction fee depends on sales. Confirm which apply and who pays.";
     limit.question =
-      "Which one-time costs, recurring charges or transaction fees, if any, can you cover?";
+      "Which one-time costs, recurring charges or transaction fees are acceptable, and who would pay each?";
   }
   return items.sort((a, b) => a.start - b.start);
 }
@@ -488,6 +484,18 @@ export function summarize(text: string, template: Template, items: Item[]) {
             r.status === "Confirmed" &&
             /\b(?:staff|employees?|admins?(?! dashboard))\b/i.test(r.quote),
         ) && /\b(?:log[ -]?in|sign[ -]?in)\b/i.test(text);
+      const exception =
+        key === "features" &&
+        rows.some(
+          (i) =>
+            i.status === "Excluded" &&
+            /\b(?:ads?|advertising|advertisements?)\b/i.test(i.quote),
+        ) &&
+        rows.some(
+          (i) =>
+            i.status === "Confirmed" &&
+            /\b(?:banners?|promotions?|sponsorships?)\b/i.test(i.quote),
+        );
       const standard = staff
         ? "What should staff be able to do after signing in?"
         : example && ["features", "other", "style"].includes(key)
@@ -520,6 +528,9 @@ export function summarize(text: string, template: Template, items: Item[]) {
           priority: cost ? 0 : mobile && key === "audience" ? 0 : priority,
           question:
             cost?.question ??
+            (exception
+              ? "What distinguishes the permitted promotions from the advertising you want excluded?"
+              : undefined) ??
             (key === "features" &&
             partial &&
             rows.length &&
@@ -577,6 +588,19 @@ export function draft(text: string, template: Template, items: Item[]) {
   const task = (i: Item) =>
     ["deliverables", "features", "pages"].includes(i.key) ||
     (template === "General" && i.key === "type");
+  // Resolve an elliptical role contrast for the checklist only. Source quotes stay untouched.
+  function taskText(i: Item) {
+    if (!/^only for /i.test(i.quote)) return i.quote;
+    const previous = items.find(
+      (r) =>
+        r.status === "Excluded" &&
+        r.key === i.key &&
+        r.end <= i.start &&
+        /^,\s*$/.test(text.slice(r.end, i.start)),
+    );
+    const object = previous?.quote.match(/^no (.+?) for /i)?.[1];
+    return object ? object + " " + i.quote : i.quote;
+  }
   const bullets = (lines: string[], prefix = "• ") =>
     lines.length ? lines.map((l) => prefix + l).join("\n") : "To be confirmed";
   return {
@@ -588,11 +612,7 @@ export function draft(text: string, template: Template, items: Item[]) {
             .filter((i) => !task(i))
             .map((i) => fields[i.key][0] + ": " + i.quote),
         ),
-      "DELIVERABLES\n" +
-        bullets(
-          confirmed.filter(task).map((i) => i.quote),
-          "☐ ",
-        ),
+      "DELIVERABLES\n" + bullets(confirmed.filter(task).map(taskText), "☐ "),
       "EXCLUSIONS\n" +
         (items.some((i) => i.status === "Excluded")
           ? bullets(
