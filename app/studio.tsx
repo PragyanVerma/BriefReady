@@ -6,7 +6,8 @@ import {
   type Draft,
   type Result,
 } from "../lib/brief";
-import { assemble, toItems } from "../lib/result";
+import { Review } from "./review";
+import { assemble } from "../lib/result";
 import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
@@ -15,7 +16,6 @@ import {
   Copy,
   FileCheck2,
   CircleHelp,
-  ShieldCheck,
   ScanLine,
   MessageSquareText,
   Clipboard,
@@ -27,22 +27,11 @@ import {
   Undo2,
   Download,
   Plus,
-  ChevronRight,
-  CircleCheck,
-  TriangleAlert,
   CircleDashed,
   LoaderCircle,
   EyeOff,
 } from "lucide-react";
-import {
-  fields,
-  detect,
-  local,
-  summarize,
-  draft,
-  type Item,
-  type Template,
-} from "../lib/engine";
+import { detect, local, type Template } from "../lib/engine";
 
 const examples = [
   {
@@ -71,22 +60,17 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     [error, setError] = useState(""),
     [mode, setMode] = useState("");
   const [notices, setNotices] = useState<string[]>([]);
-  const [items, setItems] = useState<Item[]>([]),
-    [focus, setFocus] = useState<Item>(),
-    [read, setRead] = useState<number[]>([]);
   const [doc, setDoc] = useState<Draft>(),
     [initial, setInitial] = useState<Draft>(),
     [copied, setCopied] = useState(""),
     [selection, select] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null),
-    help = useRef<HTMLDialogElement>(null),
-    highlight = useRef<HTMLElement>(null);
+    help = useRef<HTMLDialogElement>(null);
   const masked = ranges.reduce(
     (s, [a, b]) => s.slice(0, a) + "█".repeat(b - a) + s.slice(b),
     text,
   );
   const template = type === "Auto" ? detect(masked) : type;
-  const { open, unused, missing } = summarize(masked, template, items);
   const changed = JSON.stringify(doc) !== JSON.stringify(initial);
   const brief = doc ? formatBrief(doc) : "",
     questions = doc?.questions ?? "";
@@ -94,9 +78,6 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     window.scrollTo(0, 0);
     setCopied("");
   }, [step]);
-  useEffect(() => {
-    highlight.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [focus]);
   function reset() {
     if (text && !confirm("Clear this request and all edits?")) return;
     setText("");
@@ -105,7 +86,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     setStep(0);
     setError("");
     setMode("");
-    setItems([]);
+
     setDoc(undefined);
     setInitial(undefined);
     select(false);
@@ -156,9 +137,6 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
       const next = createDraft(masked, result);
       setDoc(next);
       setInitial(next);
-      setItems(toItems(result));
-      setFocus(undefined);
-      setRead([]);
       setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
       setStep(1);
     } catch {
@@ -521,139 +499,19 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                 </div>
               )}
             </div>
-            {step === 1 ? (
-              <div className="split">
-                <aside>
-                  <section>
-                    <h2>Original request</h2>
-                    <div className="source">
-                      {focus ? (
-                        <>
-                          {text.slice(0, focus.start)}
-                          <mark ref={highlight}>
-                            {text.slice(focus.start, focus.end)}
-                          </mark>
-                          {text.slice(focus.end)}
-                        </>
-                      ) : (
-                        text
-                      )}
-                    </div>
-                    <small>
-                      {focus
-                        ? "Highlighted evidence · " +
-                          focus.start +
-                          "–" +
-                          focus.end
-                        : "Select a finding to highlight its source."}
-                    </small>
-                  </section>
-                  <section>
-                    <h2>Open decisions · {open.length}</h2>
-                    {open.map((o) => (
-                      <div className="line between" key={o.key}>
-                        {o.label}
-                        <small>
-                          {
-                            [
-                              "Blocks planning",
-                              "Affects cost or timing",
-                              "Follow up",
-                            ][o.priority]
-                          }
-                        </small>
-                      </div>
-                    ))}
-                  </section>
-                </aside>
-                <div>
-                  {(["Confirmed", "Excluded", "Unclear"] as const).map(
-                    (status) => {
-                      const rows = items.filter((i) => i.status === status);
-                      if (!rows.length && status === "Excluded") return null;
-                      return (
-                        <section key={status}>
-                          <h2 className={status}>
-                            {status === "Unclear" ? (
-                              <TriangleAlert />
-                            ) : (
-                              <CircleCheck />
-                            )}
-                            {status} · {rows.length}
-                          </h2>
-                          {!rows.length && <small>No matches found</small>}
-                          {rows.map((i) => (
-                            <button
-                              className={"row " + (focus === i ? "active" : "")}
-                              key={i.key + i.start}
-                              onClick={() => setFocus(i)}
-                            >
-                              <div>
-                                <b>{fields[i.key][0]}</b>
-                                <p>“{i.quote}”</p>
-                                {i.reason && <small>{i.reason}</small>}
-                              </div>
-                              <ChevronRight />
-                            </button>
-                          ))}
-                        </section>
-                      );
-                    },
-                  )}
-                  <section>
-                    <h2>
-                      <CircleDashed />
-                      Missing · {missing.length}
-                    </h2>
-                    {missing.map((label) => (
-                      <p className="line" key={label}>
-                        {label} — To be confirmed
-                      </p>
-                    ))}
-                  </section>
-                  <section>
-                    <h2>Not reviewed yet · {unused.length - read.length}</h2>
-                    <small>
-                      Check any leftover words. Add useful details in the
-                      editor.
-                    </small>
-                    {unused.map((s, i) => (
-                      <label className="line" key={i}>
-                        <input
-                          type="checkbox"
-                          checked={read.includes(i)}
-                          onChange={() =>
-                            setRead(
-                              read.includes(i)
-                                ? read.filter((n) => n !== i)
-                                : [...read, i],
-                            )
-                          }
-                        />
-                        <span
-                          className={read.includes(i) ? "line-through" : ""}
-                        >
-                          {s}
-                        </span>
-                      </label>
-                    ))}
-                  </section>
-                  <button className="primary" onClick={() => setStep(2)}>
-                    Edit brief <ArrowRight />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              doc && (
-                <Editor
-                  doc={doc}
-                  update={setDoc}
-                  restore={changed ? () => setDoc(initial) : undefined}
-                  copyBrief={control(brief, "Copy brief")}
-                  copyQuestions={control(questions, "Copy questions")}
-                />
-              )
-            )}
+            {step === 1
+              ? doc && (
+                  <Review doc={doc} update={setDoc} edit={() => setStep(2)} />
+                )
+              : doc && (
+                  <Editor
+                    doc={doc}
+                    update={setDoc}
+                    restore={changed ? () => setDoc(initial) : undefined}
+                    copyBrief={control(brief, "Copy brief")}
+                    copyQuestions={control(questions, "Copy questions")}
+                  />
+                )}
           </>
         )}
       </main>

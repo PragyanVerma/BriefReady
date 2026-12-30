@@ -11,6 +11,7 @@ export const sections: Section[] = [
   "To be confirmed",
 ];
 export type Draft = {
+  originals: Record<string, Finding>;
   text: string;
   result: Result;
   lines: BriefLine[];
@@ -35,13 +36,14 @@ export function editLine(line: BriefLine, text: string): BriefLine {
     edited: line.source === "client" && text !== line.quote,
   };
 }
-export function attribution(line: BriefLine) {
+export function attribution(line: BriefLine, doc?: Draft) {
   return [
     line.source === "user"
       ? "Added by you"
       : line.edited
         ? "Edited by you"
         : "Client's words",
+    doc?.originals[line.id] ? "Label set by you" : "",
     line.checkedByUser ? "Checked by you" : "",
   ]
     .filter(Boolean)
@@ -77,7 +79,13 @@ export function createDraft(text: string, result: Result): Draft {
       findingIds: [f.id],
     };
   });
-  return { text, result, lines, questions: questionText(result) };
+  return {
+    originals: {},
+    text,
+    result,
+    lines,
+    questions: questionText(result),
+  };
 }
 export function gaps(result: Result) {
   return result.decisions
@@ -111,7 +119,7 @@ export function formatBrief(doc: Draft) {
           label +
           line.text.replace(/\s*\n\s*/g, " ") +
           " [" +
-          attribution(line) +
+          attribution(line, doc) +
           "]"
         );
       });

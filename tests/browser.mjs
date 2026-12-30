@@ -161,6 +161,33 @@ try {
       await btn("Keyword help");
       await page.getByText("Original request").waitFor();
     }
+    page.once("dialog", (d) => d.accept());
+    await btn("New brief");
+    await input.fill("Build a website. Meet our team in Pune.");
+    await btn("Keyword help");
+    const card = page.locator(".finding").first();
+    await card.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Finding wording").fill("A shop");
+    await card.getByRole("button", { name: "Done" }).click();
+    await card.getByRole("combobox").selectOption("Not included");
+    await page.getByRole("heading", { name: "Not included · 1" }).waitFor();
+    await card.getByText(/Edited by you · Label set by you/).waitFor();
+    await card.getByRole("button", { name: "Remove" }).click();
+    await page.getByText("Not reviewed yet · 2", { exact: true }).waitFor();
+    await btn("Mark read");
+    await page.getByText("Reviewed by you · 1").waitFor();
+    await btn("Dismiss");
+    await page.getByText("Dismissed · 1").waitFor();
+    await btn("Reopen");
+    await btn("Use it");
+    await page.getByText("Referenced · 1").waitFor();
+    await btn("Edit brief");
+    assert.equal(
+      await page
+        .getByLabel("To be confirmed line 1", { exact: true })
+        .inputValue(),
+      "Build a website.",
+    );
     assert.deepEqual(errors, []);
     console.log("Passed at " + width + "px");
   }

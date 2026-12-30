@@ -1,3 +1,4 @@
+import { removeLine } from "../lib/review";
 import { Plus, Trash2, ShieldCheck, Undo2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
@@ -85,7 +86,7 @@ export function Editor({
                         )
                       }
                     />
-                    <small>{attribution(l)}</small>
+                    <small>{attribution(l, doc)}</small>
                     {l.quote && l.quote !== l.text && (
                       <small className="block">Original · “{l.quote}”</small>
                     )}
@@ -93,12 +94,7 @@ export function Editor({
                   <button
                     className="icon"
                     aria-label={"Remove " + section + " line " + (i + 1)}
-                    onClick={() =>
-                      update({
-                        ...doc,
-                        lines: doc.lines.filter((r) => r !== l),
-                      })
-                    }
+                    onClick={() => update(removeLine(doc, l.id))}
                   >
                     <Trash2 />
                   </button>

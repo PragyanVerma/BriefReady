@@ -61,3 +61,34 @@ it("keeps the supplier, wording and check independent", () => {
   expect(exported).toContain("TO BE CONFIRMED");
   expect(exported).toContain("Budget");
 });
+import { changeFinding, passageAction, removeLine } from "../lib/review";
+it("reopens a removed source and keeps manually used text tentative", () => {
+  const doc = createDraft(text, result);
+  const removed = removeLine(doc, "f1");
+  expect(removed.result.passages[0].state).toBe("Not reviewed yet");
+  expect(removed.result.decisions[0].status).toBe("Missing");
+  const used = passageAction(removed, "p1", "Use it");
+  expect(used.lines.at(-1)).toMatchObject({
+    source: "client",
+    quote: "A website.",
+    section: "To be confirmed",
+  });
+  expect(passageAction(removed, "p1", "Dismiss").result.passages[0].state).toBe(
+    "Dismissed",
+  );
+  expect(
+    passageAction(removed, "p1", "Mark read").result.passages[0].state,
+  ).toBe("Reviewed by you");
+});
+it("retains edits and discloses overrides without changing the original", () => {
+  const doc = createDraft(text, result);
+  const updated = changeFinding(
+    { ...doc, questions: "My custom question" },
+    "f3",
+    "Not included",
+  );
+  expect(updated.questions).toBe("My custom question");
+  expect(updated.lines[2].section).toBe("Not included");
+  expect(formatBrief(updated)).toContain("Label set by you");
+  expect(doc.result.findings[2].status).toBe("Unclear");
+});

@@ -566,3 +566,37 @@ dialog p,
   color: #9e3220;
   border-radius: 8px;
 }
+.controls,
+.counts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+}
+.controls button {
+  gap: 5px;
+  font-size: 12px;
+}
+.controls select {
+  margin-right: auto;
+}
+.counts {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--main);
+  gap: 6px 14px;
+}
+.finding textarea {
+  background: #f5f8f6;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.passage .row {
+  border: 0;
+}
+.passage {
+  margin-top: 10px;
+}
