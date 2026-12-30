@@ -121,6 +121,23 @@ try {
     assert.equal((await d).suggestedFilename(), "Project-brief.txt");
     const saved = await readFile(await (await d).path(), "utf8");
     assert(saved.includes(exported) && saved.includes(added));
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem("briefready:v1")),
+      null,
+    );
+    await page.goBack();
+    await page.getByText("Original request").waitFor();
+    await page.goForward();
+    assert.equal(await editor.inputValue(), "Revised brief");
+    assert.equal(
+      await page.evaluate(
+        () =>
+          !window.dispatchEvent(
+            new Event("beforeunload", { cancelable: true }),
+          ),
+      ),
+      true,
+    );
     await btn("Review evidence");
     await btn("Edit brief");
     assert.equal(await editor.inputValue(), "Revised brief");
@@ -138,6 +155,7 @@ try {
     await btn("Undo");
     assert((await input.inputValue()).startsWith("Private"));
     if (process.env.CHECK_AI === "1") {
+      page.once("dialog", (d) => d.accept());
       await page.reload();
       await page.waitForTimeout(500);
       await input.fill("Secret. A website.");
@@ -187,6 +205,46 @@ try {
         .getByLabel("To be confirmed line 1", { exact: true })
         .inputValue(),
       "Build a website.",
+    );
+    page.once("dialog", (d) => d.accept());
+    await btn("New brief");
+    const dialogs = [];
+    page.on("dialog", (d) => {
+      dialogs.push(d.message());
+      return d.accept();
+    });
+    await btn("Bakery website");
+    await btn("Keyword help");
+    await btn("Edit request");
+    await btn("Brand identity");
+    await btn("Keyword help");
+    await btn("Edit brief");
+    assert.deepEqual(dialogs, []);
+    await page
+      .getByLabel("Client questions", { exact: true })
+      .fill("How many revisions?");
+    await btn("Review evidence");
+    await btn("Edit request");
+    await btn("Keyword help");
+    assert.match(dialogs[0], /Replace your edited draft/);
+    await btn("Edit brief");
+    await page
+      .getByLabel("Client questions", { exact: true })
+      .fill("Keep this question");
+    await btn("Keep a copy in this tab");
+    await page.getByText("Tab copy on", { exact: false }).first().waitFor();
+    await page.reload();
+    await page.getByText("Return to review").waitFor();
+    await btn("Return to review");
+    await btn("Edit brief");
+    assert.equal(
+      await page.getByLabel("Client questions", { exact: true }).inputValue(),
+      "Keep this question",
+    );
+    await btn("New brief");
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem("briefready:v1")),
+      null,
     );
     assert.deepEqual(errors, []);
     console.log("Passed at " + width + "px");

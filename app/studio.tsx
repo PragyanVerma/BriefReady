@@ -1,4 +1,5 @@
 "use client";
+import { useWorkspace } from "./use-workspace";
 import { Editor } from "./editor";
 import {
   createDraft,
@@ -55,8 +56,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const [text, setText] = useState(""),
     [ranges, setRanges] = useState<[number, number][]>([]),
     [type, setType] = useState<Template | "Auto">("Auto");
-  const [step, setStep] = useState(0),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState("");
   const [notices, setNotices] = useState<string[]>([]);
@@ -71,6 +71,18 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     text,
   );
   const template = type === "Auto" ? detect(masked) : type;
+  const { step, go, saved, toggle, problem, clear, forget } = useWorkspace(
+    !!text || !!doc,
+    (data) => {
+      setDoc(data.doc);
+      setInitial(data.initial);
+      setMode(data.mode);
+      setNotices(data.doc.result.notices);
+      setText(data.doc.text);
+      setType(data.doc.result.template === "Website" ? "Website" : "General");
+    },
+    doc && initial ? { doc, initial, mode } : undefined,
+  );
   const changed = JSON.stringify(doc) !== JSON.stringify(initial);
   const brief = doc ? formatBrief(doc) : "",
     questions = doc?.questions ?? "";
@@ -79,11 +91,11 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     setCopied("");
   }, [step]);
   function reset() {
-    if (text && !confirm("Clear this request and all edits?")) return;
+    if ((text || doc) && !confirm("Clear this request and all edits?")) return;
     setText("");
     setRanges([]);
     setType("Auto");
-    setStep(0);
+    clear();
     setError("");
     setMode("");
 
@@ -135,10 +147,11 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
         );
       setNotices(result.notices);
       const next = createDraft(masked, result);
+      if (saved) forget();
       setDoc(next);
       setInitial(next);
       setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
-      setStep(1);
+      go(1);
     } catch {
       setError(
         "AI review failed. Your message is still here. Retry or choose Keyword help.",
@@ -212,7 +225,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
             BriefReady
           </div>
           <div className="flex gap-4">
-            {step > 0 && (
+            {doc && (
               <button disabled={busy} onClick={reset}>
                 <Plus />
                 New brief
@@ -253,7 +266,8 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
               (ai === "Claude" ? "Anthropic" : ai) +
               " for extraction and context review. Provider retention policies apply."
             : "Keyword help runs in this browser. It flags possible matches and confirms nothing."}{" "}
-          This app does not save your messages. Refreshing clears the draft.
+          Drafts stay in memory unless you opt into a tab copy. New brief clears
+          it.
         </p>
       </dialog>
       <main className={step ? "wide" : ""}>
@@ -265,6 +279,27 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
             </div>
           ))}
         </nav>
+        {problem && <p role="alert">{problem}</p>}
+        {doc && (
+          <div className="storage">
+            {!step && (
+              <button disabled={busy} className="small" onClick={() => go(1)}>
+                Return to review <ArrowRight />
+              </button>
+            )}
+            <small>
+              {!step && masked !== doc.text
+                ? "Review uses the last analysed message. "
+                : null}
+              {saved
+                ? "Tab copy on · New brief clears it."
+                : "In memory · Refresh clears your draft."}
+            </small>
+            <button disabled={busy} onClick={toggle}>
+              {saved ? "Remove tab copy" : "Keep a copy in this tab"}
+            </button>
+          </div>
+        )}
         {!step ? (
           <div className="intro">
             <h1>
@@ -457,7 +492,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           <>
             <div className="between heading">
               <div>
-                <button onClick={() => setStep(step - 1)}>
+                <button onClick={() => go(step - 1)}>
                   <ArrowLeft />
                   {step === 1 ? "Edit request" : "Review evidence"}
                 </button>
@@ -468,14 +503,14 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                   {notices.map((n) => (
                     <span key={n}>{n} </span>
                   ))}
-                  {template} · {mode} ·{" "}
+                  {doc?.result.template} · {mode} ·{" "}
                   {mode === "Keyword help"
                     ? "Nothing is confirmed."
                     : "Check the wording before sharing."}
                 </small>
               </div>
               {step === 1 ? (
-                <button className="primary" onClick={() => setStep(2)}>
+                <button className="primary" onClick={() => go(2)}>
                   Edit brief <ArrowRight />
                 </button>
               ) : (
@@ -500,9 +535,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
               )}
             </div>
             {step === 1
-              ? doc && (
-                  <Review doc={doc} update={setDoc} edit={() => setStep(2)} />
-                )
+              ? doc && <Review doc={doc} update={setDoc} edit={() => go(2)} />
               : doc && (
                   <Editor
                     doc={doc}
