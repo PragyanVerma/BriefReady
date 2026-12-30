@@ -59,7 +59,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState("");
-  const [notices, setNotices] = useState<string[]>([]);
+
   const [doc, setDoc] = useState<Draft>(),
     [initial, setInitial] = useState<Draft>(),
     [copied, setCopied] = useState(""),
@@ -77,7 +77,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
       setDoc(data.doc);
       setInitial(data.initial);
       setMode(data.mode);
-      setNotices(data.doc.result.notices);
+
       setText(data.doc.text);
       setType(data.doc.result.template === "Website" ? "Website" : "General");
     },
@@ -129,9 +129,22 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           signal: AbortSignal.timeout(55000),
         });
         const data = await res.json();
-        if (!res.ok || data.ok === false) {
+        if (
+          !res.ok ||
+          !data?.ok ||
+          data.contract !== "1.0" ||
+          data.mode !== "ai" ||
+          ![
+            "findings",
+            "decisions",
+            "passages",
+            "questions",
+            "rejected",
+            "notices",
+          ].every((k) => Array.isArray(data[k]))
+        ) {
           setError(
-            data.error?.message ||
+            data?.error?.message ||
               "AI review failed. Your request is still here.",
           );
           return;
@@ -145,16 +158,20 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           [],
           "keywords",
         );
-      setNotices(result.notices);
+
       const next = createDraft(masked, result);
       if (saved) forget();
       setDoc(next);
       setInitial(next);
       setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
       go(1);
-    } catch {
+    } catch (e) {
       setError(
-        "AI review failed. Your message is still here. Retry or choose Keyword help.",
+        e instanceof Error && e.name === "TimeoutError"
+          ? "AI review timed out. Your request is still here. Please retry."
+          : e instanceof SyntaxError
+            ? "The server returned an unreadable response. Your request is still here. Please retry."
+            : "The review could not finish. Your request is still here. Retry or choose Keyword help.",
       );
     } finally {
       setBusy(false);
@@ -499,15 +516,17 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                 <h1>
                   {step === 1 ? "Review the request" : "Your project brief"}
                 </h1>
-                <small>
-                  {notices.map((n) => (
-                    <span key={n}>{n} </span>
-                  ))}
-                  {doc?.result.template} · {mode} ·{" "}
-                  {mode === "Keyword help"
-                    ? "Nothing is confirmed."
-                    : "Check the wording before sharing."}
-                </small>
+                {doc && (
+                  <small>
+                    {doc.result.template} ·{" "}
+                    {doc.result.mode === "ai"
+                      ? "Checked by AI and our rules · " +
+                        mode.replace(" + rules", "")
+                      : Object.keys(doc.originals).length
+                        ? "Keyword help only. You set the changed labels."
+                        : "Keyword help only. Nothing is confirmed."}
+                  </small>
+                )}
               </div>
               {step === 1 ? (
                 <button className="primary" onClick={() => go(2)}>
@@ -534,6 +553,29 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                 </div>
               )}
             </div>
+            {doc &&
+              (doc.result.notices.length > 0 ||
+                doc.result.rejected.length > 0) && (
+                <section className="notices">
+                  {doc.result.notices.map((n) => (
+                    <p key={n}>{n}</p>
+                  ))}
+                  {doc.result.rejected.length > 0 && (
+                    <>
+                      <h2>
+                        Removed suggestions · {doc.result.rejected.length}
+                      </h2>
+                      <ul>
+                        {doc.result.rejected.map((r, i) => (
+                          <li key={i}>
+                            {r.value} — {r.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
+              )}
             {step === 1
               ? doc && <Review doc={doc} update={setDoc} edit={() => go(2)} />
               : doc && (

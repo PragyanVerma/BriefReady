@@ -43,7 +43,9 @@ try {
             decisions: [],
             questions: [],
             passages: [],
-            rejected: [],
+            rejected: [
+              { value: "Unverified extra", reason: "Quote not in the message" },
+            ],
             findings: [
               {
                 id: "f1",
@@ -64,6 +66,11 @@ try {
       process.env.CHECK_AI === "1" ? "Analyse request" : "Keyword help",
     );
     await page.getByText("Original request").waitFor();
+    if (process.env.CHECK_AI === "1") {
+      await page.getByText(/Checked by AI and our rules/).waitFor();
+      await page.getByText(/Unverified extra/).waitFor();
+    } else
+      await page.getByText(/Keyword help only. Nothing is confirmed/).waitFor();
     await shot(1);
     await page.getByText(/blockers? open/).waitFor();
     assert.equal(await page.locator(".legend span").count(), 3);
@@ -192,6 +199,35 @@ try {
       assert(await page.getByRole("button", { name: "Retry" }).isVisible());
       assert.equal(await page.getByText("Original request").count(), 0);
       assert.equal(request.text, "██████. A website.");
+      for (const code of [
+        "not_configured",
+        "invalid_input",
+        "rate_limited",
+        "busy",
+        "timeout",
+        "bad_output",
+        "context_failed",
+      ]) {
+        await page.route(
+          "**/api/analyze",
+          (route) =>
+            route.fulfill({
+              status: 502,
+              json: {
+                ok: false,
+                contract: "1.0",
+                error: { code, message: "Message for " + code, retry: true },
+              },
+            }),
+          { times: 1 },
+        );
+        await btn("Retry");
+        await page
+          .getByRole("alert")
+          .filter({ hasText: "Message for " + code })
+          .waitFor();
+        assert.equal(await input.inputValue(), "██████. A website.");
+      }
       await btn("Keyword help");
       await page.getByText("Original request").waitFor();
     }

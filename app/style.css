@@ -665,3 +665,14 @@ dialog p,
 .source {
   padding-right: 5px;
 }
+.notices {
+  background: #fff9ef;
+  border-color: #e7d3b0;
+}
+.notices h2 {
+  font-size: 15px;
+  margin: 6px 0;
+}
+.notices li {
+  font-size: 13px;
+}
