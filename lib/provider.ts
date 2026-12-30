@@ -117,8 +117,6 @@ export async function ask(
           messages: [{ role: "system", content: instructions }, user],
           max_completion_tokens: 8192,
           store: false,
-          tools: [],
-          tool_choice: "none",
           response_format: {
             type: "json_schema",
             json_schema: { name: "briefready", schema, strict: true },

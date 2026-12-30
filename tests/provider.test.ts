@@ -59,10 +59,10 @@ it("passes only the configured credential and checks both Adaption responses", a
       authorization: "Bearer test-placeholder",
     });
     expect(JSON.stringify(opts)).not.toContain("never-send");
+    expect(JSON.parse(String(opts?.body))).not.toHaveProperty("tools");
+    expect(JSON.parse(String(opts?.body))).not.toHaveProperty("tool_choice");
     expect(JSON.parse(String(opts?.body))).toMatchObject({
       store: false,
-      tools: [],
-      tool_choice: "none",
       response_format: { type: "json_schema", json_schema: { strict: true } },
       model: "gemma-4-31b-it",
     });
