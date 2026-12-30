@@ -1,4 +1,11 @@
 "use client";
+import { Editor } from "./editor";
+import {
+  createDraft,
+  formatBrief,
+  type Draft,
+  type Result,
+} from "../lib/brief";
 import { assemble, toItems } from "../lib/result";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -67,8 +74,8 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   const [items, setItems] = useState<Item[]>([]),
     [focus, setFocus] = useState<Item>(),
     [read, setRead] = useState<number[]>([]);
-  const [brief, setBrief] = useState(""),
-    [questions, setQuestions] = useState(""),
+  const [doc, setDoc] = useState<Draft>(),
+    [initial, setInitial] = useState<Draft>(),
     [copied, setCopied] = useState(""),
     [selection, select] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null),
@@ -80,8 +87,9 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
   );
   const template = type === "Auto" ? detect(masked) : type;
   const { open, unused, missing } = summarize(masked, template, items);
-  const original = draft(masked, template, items);
-  const changed = brief !== original.brief || questions !== original.questions;
+  const changed = JSON.stringify(doc) !== JSON.stringify(initial);
+  const brief = doc ? formatBrief(doc) : "",
+    questions = doc?.questions ?? "";
   useEffect(() => {
     window.scrollTo(0, 0);
     setCopied("");
@@ -98,8 +106,8 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     setError("");
     setMode("");
     setItems([]);
-    setBrief("");
-    setQuestions("");
+    setDoc(undefined);
+    setInitial(undefined);
     select(false);
   }
   function update(s: string) {
@@ -119,7 +127,7 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
     setBusy(true);
     setError("");
     try {
-      let rows: Item[];
+      let result: Result;
       if (useAI) {
         const res = await fetch("/api/analyze", {
           method: "POST",
@@ -127,26 +135,30 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
           body: JSON.stringify({ text: masked, template }),
           signal: AbortSignal.timeout(55000),
         });
-        const result = await res.json();
-        if (!res.ok || result.ok === false) {
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
           setError(
-            result.error?.message ||
+            data.error?.message ||
               "AI review failed. Your request is still here.",
           );
           return;
         }
-        rows = toItems(result);
-        setNotices(result.notices);
-      } else {
-        rows = local(masked, template);
-        setNotices(assemble(masked, template, rows, [], "keywords").notices);
-      }
-      const d = draft(masked, template, rows);
-      setItems(rows);
+        result = data;
+      } else
+        result = assemble(
+          masked,
+          template,
+          local(masked, template),
+          [],
+          "keywords",
+        );
+      setNotices(result.notices);
+      const next = createDraft(masked, result);
+      setDoc(next);
+      setInitial(next);
+      setItems(toItems(result));
       setFocus(undefined);
       setRead([]);
-      setBrief(d.brief);
-      setQuestions(d.questions);
       setMode(useAI ? (ai || "AI") + " + rules" : "Keyword help");
       setStep(1);
     } catch {
@@ -632,96 +644,15 @@ export default function Studio({ ai }: { ai: false | "Adaption" | "Claude" }) {
                 </div>
               </div>
             ) : (
-              <div className="split editor">
-                <section>
-                  <div className="between">
-                    <h2>Brief & checklist</h2>
-                    {control(brief, "Copy brief")}
-                  </div>
-                  {brief.split("\n").some((l) => /^[☐☑] /.test(l)) && (
-                    <details className="tasks" open>
-                      <summary>Track deliverables</summary>
-                      {brief.split("\n").map(
-                        (line, i) =>
-                          /^[☐☑] /.test(line) && (
-                            <label key={i}>
-                              <input
-                                type="checkbox"
-                                checked={line.startsWith("☑")}
-                                onChange={() =>
-                                  setBrief(
-                                    brief
-                                      .split("\n")
-                                      .map((l, n) =>
-                                        n === i
-                                          ? (l.startsWith("☑") ? "☐" : "☑") +
-                                            l.slice(1)
-                                          : l,
-                                      )
-                                      .join("\n"),
-                                  )
-                                }
-                              />
-                              {line.slice(2)}
-                            </label>
-                          ),
-                      )}
-                    </details>
-                  )}
-                  <textarea
-                    aria-label="Editable brief"
-                    value={brief}
-                    onChange={(e) => setBrief(e.target.value)}
-                  />
-                </section>
-                <div>
-                  <section>
-                    <div className="between">
-                      <h2>Client questions</h2>
-                      {control(questions, "Copy questions")}
-                    </div>
-                    <textarea
-                      aria-label="Client questions"
-                      value={questions}
-                      onChange={(e) => setQuestions(e.target.value)}
-                    />
-                    {open.length > 5 && (
-                      <details>
-                        <summary>More questions ({open.length - 5})</summary>
-                        {open.slice(5).map((o) => (
-                          <p className="line" key={o.key}>
-                            {o.question}
-                          </p>
-                        ))}
-                      </details>
-                    )}
-                  </section>
-                  <section>
-                    <h2>
-                      <ShieldCheck />
-                      {changed ? "Edited by you" : "Ready for your review"}
-                    </h2>
-                    <p>
-                      Edits are yours and do not change the original evidence.
-                      Check the scope and questions before sharing. Refreshing
-                      clears this draft.
-                    </p>
-                    {changed && (
-                      <button
-                        onClick={() => {
-                          if (confirm("Discard your changes?")) {
-                            setBrief(original.brief);
-                            setQuestions(original.questions);
-                          }
-                        }}
-                      >
-                        <Undo2 />
-                        Restore draft
-                      </button>
-                    )}
-                  </section>
-                </div>
-              </div>
+              doc && (
+                <Editor
+                  doc={doc}
+                  update={setDoc}
+                  restore={changed ? () => setDoc(initial) : undefined}
+                  copyBrief={control(brief, "Copy brief")}
+                  copyQuestions={control(questions, "Copy questions")}
+                />
+              )
             )}
           </>
         )}

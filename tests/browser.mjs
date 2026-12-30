@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -67,21 +68,36 @@ try {
     await btn(/contact form/i);
     assert.equal(await page.locator("mark").textContent(), "contact form");
     await btn("Edit brief");
-    const editor = page.getByLabel("Editable brief");
+    const editor = page.getByLabel("Deliverables line 1", { exact: true });
     if (process.env.CHECK_AI !== "1") {
-      assert(!(await editor.inputValue()).includes("☐"));
-      await editor.fill((await editor.inputValue()) + "\n☐ contact form");
+      assert.equal(await page.getByRole("checkbox").count(), 0);
+      await btn("Add to Deliverables");
+      await editor.fill("contact form");
     }
-    assert((await editor.inputValue()).includes("☐ contact form"));
+    assert.equal(await editor.inputValue(), "contact form");
+    const origin =
+      process.env.CHECK_AI === "1" ? "Client's words" : "Added by you";
+    await page.getByText(origin, { exact: true }).first().waitFor();
     await page.getByRole("checkbox", { name: "contact form" }).check();
-    assert((await editor.inputValue()).includes("☑ contact form"));
+    await page
+      .getByText(origin + " · Checked by you", { exact: true })
+      .waitFor();
     await editor.fill("Revised brief");
+    const exported =
+      "☑ Revised brief [" +
+      (process.env.CHECK_AI === "1" ? "Edited by you" : "Added by you") +
+      " · Checked by you]";
+    await btn("Add to Deliverables");
+    await page
+      .getByLabel("Deliverables line 2", { exact: true })
+      .fill("Online store");
+    await page.getByRole("checkbox", { name: "Online store" }).check();
+    const added = "☑ Online store [Added by you · Checked by you]";
     await page.emulateMedia({ media: "print" });
     assert(await page.locator(".printout").isVisible());
     assert(!(await page.locator("main").isVisible()));
-    assert(
-      (await page.locator(".printout").innerText()).includes("Revised brief"),
-    );
+    assert((await page.locator(".printout").innerText()).includes(exported));
+    assert((await page.locator(".printout").innerText()).includes(added));
     await page.emulateMedia({ media: "screen" });
     if (!process.env.APP_URL?.startsWith("file:")) {
       await page
@@ -89,8 +105,13 @@ try {
         .grantPermissions(["clipboard-read", "clipboard-write"]);
       await btn("Copy all");
       assert(
-        (await page.evaluate(() => navigator.clipboard.readText())).startsWith(
-          "Revised brief",
+        (await page.evaluate(() => navigator.clipboard.readText())).includes(
+          added,
+        ),
+      );
+      assert(
+        (await page.evaluate(() => navigator.clipboard.readText())).includes(
+          exported,
         ),
       );
     }
@@ -98,6 +119,8 @@ try {
     const d = page.waitForEvent("download");
     await btn("Save .txt");
     assert.equal((await d).suggestedFilename(), "Project-brief.txt");
+    const saved = await readFile(await (await d).path(), "utf8");
+    assert(saved.includes(exported) && saved.includes(added));
     await btn("Review evidence");
     await btn("Edit brief");
     assert.equal(await editor.inputValue(), "Revised brief");

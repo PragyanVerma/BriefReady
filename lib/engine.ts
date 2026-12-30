@@ -582,25 +582,25 @@ export function useful(body: string) {
     body,
   );
 }
+// Resolve an elliptical role contrast for the checklist only. Source quotes stay untouched.
+export function taskText(text: string, items: Item[], i: Item) {
+  if (!/^only for /i.test(i.quote)) return i.quote;
+  const previous = items.find(
+    (r) =>
+      r.status === "Excluded" &&
+      r.key === i.key &&
+      r.end <= i.start &&
+      /^,\s*$/.test(text.slice(r.end, i.start)),
+  );
+  const object = previous?.quote.match(/^no (.+?) for /i)?.[1];
+  return object ? object + " " + i.quote : i.quote;
+}
 export function draft(text: string, template: Template, items: Item[]) {
   const { open } = summarize(text, template, items);
   const confirmed = items.filter((i) => i.status === "Confirmed");
   const task = (i: Item) =>
     ["deliverables", "features", "pages"].includes(i.key) ||
     (template === "General" && i.key === "type");
-  // Resolve an elliptical role contrast for the checklist only. Source quotes stay untouched.
-  function taskText(i: Item) {
-    if (!/^only for /i.test(i.quote)) return i.quote;
-    const previous = items.find(
-      (r) =>
-        r.status === "Excluded" &&
-        r.key === i.key &&
-        r.end <= i.start &&
-        /^,\s*$/.test(text.slice(r.end, i.start)),
-    );
-    const object = previous?.quote.match(/^no (.+?) for /i)?.[1];
-    return object ? object + " " + i.quote : i.quote;
-  }
   const bullets = (lines: string[], prefix = "• ") =>
     lines.length ? lines.map((l) => prefix + l).join("\n") : "To be confirmed";
   return {
@@ -612,7 +612,11 @@ export function draft(text: string, template: Template, items: Item[]) {
             .filter((i) => !task(i))
             .map((i) => fields[i.key][0] + ": " + i.quote),
         ),
-      "DELIVERABLES\n" + bullets(confirmed.filter(task).map(taskText), "☐ "),
+      "DELIVERABLES\n" +
+        bullets(
+          confirmed.filter(task).map((i) => taskText(text, items, i)),
+          "☐ ",
+        ),
       "EXCLUSIONS\n" +
         (items.some((i) => i.status === "Excluded")
           ? bullets(
