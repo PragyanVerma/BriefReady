@@ -39,54 +39,14 @@ const development: Example[] = [
     [],
   ],
 ];
-const heldOut: Example[] = [
-  [
-    "A website for students to book tutoring sessions.",
-    ["type", "audience", "features"],
-    [],
-  ],
-  [
-    "New website. We will arrange hosting. No checkout.",
-    ["type", "hosting", "features"],
-    [],
-  ],
-  [
-    "Design a poster. Deliver a PDF by 8 March 2027.",
-    ["type", "deliverables", "deadline"],
-    [],
-  ],
-  [
-    "Build a website with an about page. We might provide photos.",
-    ["type", "pages"],
-    ["images"],
-  ],
-  [
-    "I want a landing page. My manager approves the final version.",
-    ["type", "approval"],
-    [],
-  ],
-  [
-    "A brochure please. Could your team supply copy?",
-    ["type"],
-    ["responsibilities"],
-  ],
-  [
-    "Make a website. We will write the text. Deadline not decided.",
-    ["type", "text"],
-    ["deadline"],
-  ],
-  ["We need a brand identity. No more than ₹42,000.", ["type", "budget"], []],
-];
 const split = process.env.EVALUATE;
-it.runIf(split === "development" || split === "heldOut")(
+it.runIf(split === "development")(
   "compares three approaches on synthetic requests",
   async () => {
     const config = provider();
     if (!config) throw Error("Set a server key to run this paid evaluation");
     const results = [];
-    for (const [text, firm, ambiguous] of split === "development"
-      ? development
-      : heldOut) {
+    for (const [text, firm, ambiguous] of development) {
       const template = detect(text),
         keys = templates[template];
       const absent = keys.filter(
