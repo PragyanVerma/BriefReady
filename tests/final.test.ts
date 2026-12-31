@@ -438,3 +438,36 @@ it("asks about scope instead of new creation for edits to an existing item", () 
   expect(r.questions).toMatch(/changes/i);
   expect(r.questions).not.toMatch(/create/i);
 });
+it("separates a firm event purpose from an incomplete audience decision", () => {
+  const text = "Make a poster for our winter festival.";
+  const fact: Proposal = {
+    key: "audience",
+    quote: "winter festival",
+    verdict: "explicit",
+    partial: true,
+  };
+  const r = assemble(text, "General", verify(text, [fact]), [], "ai");
+  expect(r.findings[0].status).toBe("Confirmed");
+  expect(r.decisions.find((i) => i.key === "audience")?.status).toBe("Unclear");
+  expect(verify(text, [{ ...fact, verdict: "uncertain" }])[0].status).toBe(
+    "Unclear",
+  );
+  expect(
+    verify("Make a poster for our winter festival if approved.", [fact])[0]
+      .status,
+  ).toBe("Unclear");
+});
+it("distinguishes missing materials from a request to exclude them", () => {
+  const text = "We do not have pictures, you will have to take them.";
+  const fact: Proposal = {
+    key: "images",
+    quote: "We do not have pictures",
+    verdict: "explicit",
+  };
+  const result = verify(text, [fact]);
+  expect(result[0].status).toBe("Confirmed");
+  expect(result[0].quote).toBe(fact.quote);
+  expect(verify(text, [{ ...fact, verdict: "uncertain" }])[0].status).toBe(
+    "Unclear",
+  );
+});

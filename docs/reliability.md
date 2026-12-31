@@ -30,3 +30,9 @@ Use the [public messages and fresh expectations](../tests/acceptance.ts) for man
 The check counts distinct labelled anchors inside exact source spans, checks polarity and selected owner and field constraints, and tests the replacement link and active output. A compound quote can cover multiple facts. The export gate checks the formatter, extras, omissions, missing decisions and contradictions. It cannot judge all paraphrases or the quality of follow-up questions. Inspect the checklist, exclusions, dates and actual clipboard independently. Do not combine these figures with the archived anchor-only comparison.
 
 Run `npm test` for deterministic tests, including mocked provider responses. Follow [the evaluation guide](evaluation.md) for the optional funded benchmark. The revised run writes a separate results-development-v2.json. No private holdout or participant results are included. Model outputs, failures and latencies can vary. Review the draft before sharing.
+
+## Production recheck on 979a333
+
+The [second candidate](https://github.com/PragyanVerma/BriefReady/commit/979a333cdadc48794480f02c8ddbb2ff521bb544) returned reviews on all nine first submissions. All 53 displayed source spans, highlights and labels matched. The 18 model attempts reported 15,475 tokens. Browser median latency was 6.093 seconds and P95 was 18.298 seconds.
+
+Cases 2–9 matched 37/37 firm facts and 46/46 missing decisions with no extra predictions on that first run. The bakery included an additional genuine business detail beyond the strict fixture. Later runs exposed variable handling of an event purpose and an inventory statement. The next change narrows those cases to explicit, source-backed facts. These observations are development evidence, not a claim of perfect accuracy or three consecutive clean passes.

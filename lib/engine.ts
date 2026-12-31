@@ -1,5 +1,4 @@
-import { eventPurpose } from "./coverage";
-import { pageCount, changeCue } from "./coverage";
+import { eventPurpose, pageCount, changeCue } from "./coverage";
 import { clause, negative, polarity, history } from "./scope";
 import { safeQuestion } from "./text";
 import { unsupported, mostlyUnsupported } from "./text";
@@ -261,7 +260,25 @@ export function verify(text: string, proposals: Proposal[]) {
     }
     if (items.some((i) => i.key === key && i.start === start && i.end === end))
       continue;
-    const scope = polarity(c, quote);
+    // A literal inventory statement is background, never a ban on the asset.
+    const inventory =
+      p.verdict === "explicit" &&
+      /^,\s*(?:so )?you (?:will have to|must|need to|will) (?:take|supply|write|provide|create) (?:them|it)\b/i.test(
+        text.slice(end),
+      ) &&
+      (key === "images" || key === "text") &&
+      /^(?:we|i) (?:do not|don['’]t) have (?:any |the |our )?(?:product |final )?(?:photos|pictures|images|copy|text|descriptions)[.!]?$/i.test(
+        quote,
+      );
+    const scope = inventory ? "positive" : polarity(c, quote);
+    // A complete purpose and an unknown audience can coexist. Keep the
+    // audience decision open below, even with a firm event in the source.
+    const statedPurpose =
+      key === "audience" &&
+      p.verdict === "explicit" &&
+      eventPurpose.test(quote) &&
+      /\bfor (?:our |my |the |a |an )?$/i.test(text.slice(0, start)) &&
+      !/\b(?:if|unless|might|could|possibly|maybe|or)\b/i.test(c);
     if (
       /^(?:we )?(?:originally|initially|previously) (?:planned|wanted|needed)\b/i.test(
         c,
@@ -319,7 +336,8 @@ export function verify(text: string, proposals: Proposal[]) {
       reason = "The scope of this restriction is uncertain.";
     else if (scope === "positive" && p.verdict === "excluded")
       reason = "Exclusion is not explicit for this requirement.";
-    else if (p.partial) reason = "Only part of this decision is specified.";
+    else if (p.partial && !statedPurpose)
+      reason = "Only part of this decision is specified.";
     if (
       /\b(?:ignore|withdraw|cancel|drop) (?:the |our )?(?:earlier|previous|prior) (?:request|requirement|instruction)\b/i.test(
         quote,
