@@ -25,15 +25,17 @@ flowchart TD
   B --> C[Extract candidate quotes]
   C --> D[Zod and source matching]
   D -->|Surviving candidates| E[Audit meaning in context]
-  D -->|None| F[Rules and decision lists]
+  D -->|Empty extraction without candidates| F[Rules and decision lists]
+  D -->|All proposals unusable| I[Ask user to retry]
   E --> F
   F --> G[Browser · verify, edit and export]
   A -->|Optional keyword help| H[Local suggestions · all unclear]
   H --> G
 ```
 
-- **Evidence.** [Extraction and audit](lib/ai.ts) use structured output. The server checks the full sentence and quote against the analysed text. Unmatched suggestions are rejected individually. Ambiguous positions remain open. The second pass checks qualifications, history, corrections and exclusions. An unusable audit stops the review.
+- **Evidence.** [Extraction and audit](lib/ai.ts) use structured output. The server locates the quote in the analysed text. A supplied sentence can help resolve repeated words. A unique exact match can stand even if the sentence hint is inaccurate. [Coverage checks](lib/coverage.ts) propose additional literal spans before the context audit. Unmatched suggestions are rejected individually. Ambiguous positions remain open. The second pass checks qualifications, history, corrections and exclusions. An unusable audit stops the review.
 - **Scope.** [Rules](lib/engine.ts) apply the final labels. An explicit exclusion is a confirmed boundary, shown under **Not included**. It cannot create a positive task. A confirmed page can still leave the complete page list missing. General checks seven decisions and Website checks ten.
+- **Corrections.** A linked replacement keeps the old quote for inspection and exports the resolved value. A bare number without a clear target or incompatible dates can still require clarification. A responsibility stays separate from a deliverable. User edits can introduce contradictions, so review any warnings before copying.
 - **Human review.** The [response contract](lib/contract.ts) connects findings, passages, questions and decisions. The [editor](app/editor.tsx) keeps user edits distinguishable from source evidence. Check the final text yourself before sharing.
 
 ## Implementation and reuse
@@ -92,6 +94,12 @@ ChatGPT was used to build the code, tests and documentation. Claude helped with 
 | Video brief               | General and Website templates exist. Video currently uses General.                       | Add duration, aspect ratio, footage and output format without duplicate decisions.        |
 
 ## Evaluation
+
+[Part 5.1 evidence and known limits](docs/reliability.md) · [Acceptance cases](tests/acceptance.ts) · [Updated scoring](tests/semantic.ts)
+
+### Historical comparison before Part 5.1
+
+The table below uses the original anchor scorer. It could award full credit to contradictory output. Do not use it as current release accuracy.
 
 [Development results and methodology](docs/evaluation.md) · [Public references](tests/development.ts) · [Scorer](tests/scoring.ts)
 

@@ -20,7 +20,7 @@ For a separate project, import [PragyanVerma/BriefReady](https://github.com/Prag
 
 Alternatively choose `anthropic` with `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` supporting structured Messages output. Choose `local` for keyword help alone. Never add `EVALUATE` to app settings. The paid development comparison runs separately.
 
-3. Verify the [function duration](https://vercel.com/docs/functions/configuring-functions/duration) allows 60 seconds. [The route](../app/api/analyze/route.ts) exports `maxDuration = 60`. The browser waits 55 seconds. Both model stages share 49 seconds and at most one transient retry. A normal two-stage analysis can therefore attempt three provider calls. Six attempts per IP per minute and the daily limit are best-effort memory counters. Cold starts reset them, instances do not share them and IP headers require a trusted proxy.
+3. Verify the [function duration](https://vercel.com/docs/functions/configuring-functions/duration) allows 60 seconds. [The route](../app/api/analyze/route.ts) exports `maxDuration = 60`. The browser waits 55 seconds. Each fetch has a 25-second limit. Both model stages share 49 seconds and at most one transient retry. A normal two-stage analysis can therefore attempt three provider calls. Six attempts per IP per minute and the daily limit are best-effort memory counters. Cold starts reset them, instances do not share them and IP headers require a trusted proxy.
 4. Run checks and build per README. Deploy again after changing variables. Keep the previous working deployment available for rollback.
 
 ## Check the release

@@ -1,5 +1,7 @@
 # Round 2 development comparison
 
+This archived comparison uses the original scoring method. See the [Part 5.1 reliability review](reliability.md) for the corrected method and separate measurements.
+
 30 December 2026 · Adaption · gemma-4-31b-it · [evaluated code](https://github.com/PragyanVerma/BriefReady/commit/01d8e8c992b6b44fac11cb3318d05b6087e04f13) · [36 measured outcomes and usage](development-results.json)
 
 | Method     | Confirmed precision | Confirmed recall | Missing precision | Missing recall | Exact quotes   |
@@ -57,7 +59,7 @@ In a trusted shell with the provider, model and key already configured as server
 EVALUATE=development npx vitest run tests/evaluation.test.ts
 ```
 
-Inspect the ignored `results-development.json` locally. Normal CI exercises the scorer with fixtures and leaves this funded evaluation off.
+Inspect the ignored `results-development-v2.json` locally. Normal CI exercises the scorer with fixtures and leaves this funded evaluation off.
 
 ## The separate final set
 
