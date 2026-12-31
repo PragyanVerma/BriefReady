@@ -99,6 +99,18 @@ export function cover(
       )
         row.quote = s;
       const q = row.quote.replace(/[.!]$/, "");
+      const capability = q.match(
+        /^(?:an? )?((?:online )?(?:booking|ordering|reservation|ticketing)) ((?:web)?site)$/i,
+      );
+      if (website && row.key === "type" && capability) {
+        row.quote = capability[2];
+        offer("features", capability[1]);
+      }
+      if (
+        /\b(?:will|must|shall) (?:approve|sign off)\b/i.test(q) &&
+        !/\band\b/i.test(q)
+      )
+        row.key = "approval";
       if (
         website &&
         /^(?:a |an )?(?:blog|forum|search|shopping cart|booking system|newsletter signup)$/i.test(
@@ -164,6 +176,41 @@ export function cover(
         offer(action, update, true);
       }
     }
+    // Expand clipped alternatives before the audit, including a noun phrase
+    // that ends with the first option. Never synthesize part of the source.
+    for (const option of s.matchAll(
+      /\b[A-Z][A-Z0-9]{1,7}(?:\s+or\s+[A-Z][A-Z0-9]{1,7})+\b/g,
+    )) {
+      const end = option.index + option[0].length;
+      for (const row of rows.filter(here)) {
+        if (!["deliverables", "other", "features"].includes(row.key)) continue;
+        const start = s.indexOf(row.quote);
+        if (
+          start < 0 ||
+          start !== s.lastIndexOf(row.quote) ||
+          start >= end ||
+          start + row.quote.length <= option.index
+        )
+          continue;
+        offer(
+          action,
+          s.slice(
+            Math.min(start, option.index),
+            Math.max(end, start + row.quote.length),
+          ),
+          true,
+        );
+        break;
+      }
+    }
+    const reference = s.match(
+      /^((?:the )?same as (?:before|last time|previously|the last one))\s+but\s+(.+)/i,
+    );
+    if (
+      reference &&
+      rows.some((r) => here(r) && reference[2].includes(r.quote))
+    )
+      offer("style", reference[1]);
     if (history.test(s) && !/\bbut\b/i.test(s)) continue;
     for (const m of s.matchAll(
       /\b(?:quickly|asap|urgently|as soon as possible|soon)\b/gi,

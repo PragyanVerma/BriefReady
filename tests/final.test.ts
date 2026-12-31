@@ -391,3 +391,42 @@ it("keeps the event and changing subject readable outside the chat", () => {
     "Unclear",
   );
 });
+it("keeps an unspecified reference open when only the change was extracted", () => {
+  const r = trial("Same as before but with revised rates.", [
+    ["deliverables", "revised rates"],
+  ]);
+  expect(
+    r.items.some((i) => i.quote === "Same as before" && i.status === "Unclear"),
+  ).toBe(true);
+  expect(r.copy).toContain("☐ revised rates");
+});
+it("keeps all format choices when a longer object ends at the first format", () => {
+  const r = trial(
+    "Design a brochure. Send the proof in PDF or DOCX. Our manager will approve it.",
+    [
+      ["type", "brochure"],
+      ["deliverables", "proof in PDF"],
+      ["responsibilities", "Our manager will approve it"],
+    ],
+  );
+  expect(r.copy).toContain("proof in PDF or DOCX");
+  expect(r.result.decisions.find((i) => i.key === "approval")?.status).toBe(
+    "Confirmed",
+  );
+});
+it("asks about additional mobile features after the first capability is supplied", () => {
+  const r = trial("Build a mobile app. Include notifications.", [
+    ["type", "mobile app"],
+    ["deliverables", "notifications"],
+  ]);
+  expect(r.questions).toMatch(/additional features/i);
+});
+it("keeps the capability of a transactional website visible", () => {
+  const r = trial("We need a reservation website before our cafe opens.", [
+    ["type", "reservation website"],
+  ]);
+  expect(
+    r.items.some((i) => i.key === "features" && i.quote === "reservation"),
+  ).toBe(true);
+  expect(r.questions).toMatch(/additional features/i);
+});

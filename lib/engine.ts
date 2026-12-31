@@ -181,6 +181,12 @@ function doubt(key: Key, quote: string, sentence: string) {
       ))
   )
     return "The client asked a question without agreeing to this detail.";
+  if (
+    /^(?:the )?same as (?:before|last time|previously|the last one)$/i.test(
+      quote,
+    )
+  )
+    return "The previous version needs a reference.";
   const marker = own.match(vague)?.[0];
   if (marker) return "“" + marker + "” leaves this conditional or undecided.";
   if (
@@ -782,9 +788,11 @@ export function summarize(text: string, template: Template, items: Item[]) {
               : undefined) ??
             (mobile && key === "deliverables"
               ? [
-                  !rows.length || partial
+                  !rows.length
                     ? "Which features must the app have at launch?"
-                    : "",
+                    : partial
+                      ? "Which additional features, if any, should the app include?"
+                      : "",
                   needPlatform ? "Should it run on Android, iOS or both?" : "",
                 ]
                   .filter(Boolean)
