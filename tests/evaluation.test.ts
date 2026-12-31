@@ -1,151 +1,155 @@
-import { it } from "vitest";
-import { ask, analyze } from "../lib/ai";
-import { type Key, templates, detect, summarize } from "../lib/engine";
+import { inspectRelease } from "./semantic";
+import { formatBrief, createDraft } from "../lib/brief";
 import { writeFileSync } from "node:fs";
-// One distinct fact per field in this small pilot. Partial lists count as open, not absent.
-type Example = [string, Key[], Key[]];
-const development: Example[] = [
-  ["Build a modern website quickly.", ["type"], ["style", "deadline"]],
-  [
-    "A website with a menu page. Maybe online ordering.",
-    ["type", "pages"],
-    ["features"],
-  ],
-  [
-    "We need a portfolio website. My cousin will send photos.",
-    ["type", "images"],
-    [],
-  ],
-  [
-    "Make a website. Budget is ₹50,000. Launch by 12 July 2027.",
-    ["type", "budget", "deadline"],
-    [],
-  ],
-  ["Make a website. Our previous site had a chatbot.", ["type"], []],
-  ["Build a website. Do we need checkout?", ["type"], ["features"]],
-  ["Build a website. No login needed.", ["type", "features"], []],
-  ["I need a logo. Deliver SVG files.", ["type", "deliverables"], []],
-  ["Design a brochure. Budget flexible.", ["type"], ["budget"]],
-  [
-    "A logo by 20 June 2027. I will provide the assets.",
-    ["type", "deadline", "responsibilities"],
-    [],
-  ],
-  ["Build a website. Add payments only if feasible.", ["type"], ["features"]],
-  [
-    "Website please. Budget was ₹10,000. Actually it is ₹15,000.",
-    ["type", "budget"],
-    [],
-  ],
-];
-const heldOut: Example[] = [
-  [
-    "A website for students to book tutoring sessions.",
-    ["type", "audience", "features"],
-    [],
-  ],
-  [
-    "New website. We will arrange hosting. No checkout.",
-    ["type", "hosting", "features"],
-    [],
-  ],
-  [
-    "Design a poster. Deliver a PDF by 8 March 2027.",
-    ["type", "deliverables", "deadline"],
-    [],
-  ],
-  [
-    "Build a website with an about page. We might provide photos.",
-    ["type", "pages"],
-    ["images"],
-  ],
-  [
-    "I want a landing page. My manager approves the final version.",
-    ["type", "approval"],
-    [],
-  ],
-  [
-    "A brochure please. Could your team supply copy?",
-    ["type"],
-    ["responsibilities"],
-  ],
-  [
-    "Make a website. We will write the text. Deadline not decided.",
-    ["type", "text"],
-    ["deadline"],
-  ],
-  ["We need a brand identity. No more than ₹42,000.", ["type", "budget"], []],
-];
-const split = process.env.EVALUATE;
-it.runIf(split === "development" || split === "heldOut")(
-  "compares three approaches on synthetic requests",
-  async () => {
-    if (!process.env.ANTHROPIC_API_KEY)
-      throw Error("Set a server key to run this paid evaluation");
-    const results = [];
-    for (const [text, firm, ambiguous] of split === "development"
-      ? development
-      : heldOut) {
-      const template = detect(text),
-        keys = templates[template];
-      const absent = keys.filter(
-        (k) => !firm.includes(k) && !ambiguous.includes(k),
+import { it } from "vitest";
+import { z } from "zod";
+import { ask, extract, review } from "../lib/ai";
+import { detect, templates } from "../lib/engine";
+import { assemble } from "../lib/result";
+import { AnalysisError } from "../lib/errors";
+import { locate } from "../lib/text";
+import { provider, reviewBudget } from "../lib/provider";
+import { development, type Example } from "./development";
+import { credits, score, summary, type Prediction } from "./scoring";
+
+const methods = ["simple", "evidence", "briefready"] as const;
+type Method = (typeof methods)[number];
+const shape = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        key: z.string(),
+        quote: z.string(),
+        sentence: z.string(),
+        excluded: z.boolean(),
+      }),
+    )
+    .max(100),
+  missing: z.array(z.string()).max(100),
+});
+const schema = z.toJSONSchema(shape);
+delete schema.$schema;
+const instructions =
+  "Return only confirmed facts in items. Include explicit exclusions with excluded=true. Supply the quote and source sentence for each fact. Return missing decisions from decisions, including incomplete page lists. Uncertain information is open, not absent.";
+const strong =
+  extract +
+  " Resolve corrections and reject guesses, questions, history and conditions. Respect the scope of negatives and distinguish firm exclusions. Do not confirm unsupported languages. ";
+async function run(ref: Example, method: Method) {
+  const config = provider()!;
+  const start = Date.now(),
+    budget = reviewBudget();
+  budget.retries = 0;
+  let release: ReturnType<typeof inspectRelease> | undefined;
+  let confirmed: Prediction[] = [],
+    missing: string[] = [],
+    error: string | null = null;
+  const { text } = ref;
+  try {
+    const template = detect(text);
+    if (method === "briefready") {
+      const { items, rejected } = await review(text, template, budget);
+      const result = assemble(text, template, items, rejected, "ai");
+      release = inspectRelease(
+        ref,
+        result,
+        formatBrief(createDraft(text, result)),
       );
-      for (const method of ["simple", "evidence", "briefready"]) {
-        const start = Date.now();
-        let confirmed: Key[], missing: Key[];
-        if (method === "briefready") {
-          const items = await analyze(text, template);
-          confirmed = items
-            .filter((i) => i.status !== "Unclear")
-            .map((i) => i.key);
-          missing = summarize(text, template, items)
-            .open.filter((o) => o.missing)
-            .map((o) => o.key);
-        } else {
-          const result = await ask(
-            'Return {"confirmed":[],"missing":[]} arrays of field keys from supplied keys. Confirmed includes firm exclusions. Missing means entirely absent.' +
-              (method === "evidence"
-                ? " Include an evidence object mapping every confirmed key to an exact quote. Reject guesses, history, conditions and questions. Resolve corrections."
-                : ""),
-            { text, keys },
-          );
-          confirmed = result.confirmed;
-          missing = result.missing;
-        }
-        results.push({
-          text,
-          method,
-          ms: Date.now() - start,
-          confirmed: [...new Set(confirmed)].filter((k) => keys.includes(k)),
-          firm,
-          missing: [...new Set(missing)].filter((k) => keys.includes(k)),
-          absent,
-        });
+      confirmed = result.findings
+        .filter((f) => f.status === "Confirmed")
+        .map((f) => ({
+          quote: f.quote,
+          start: f.span.start,
+          excluded: f.kind === "exclusion",
+        }));
+      missing = result.decisions
+        .filter((d) => d.status === "Missing")
+        .map((d) => d.key);
+    } else {
+      const answer = shape.parse(
+        await ask(
+          (method === "simple" ? "Summarise the project. " : strong) +
+            instructions,
+          {
+            text,
+            keys: [...templates[template], "style", "other"],
+            decisions: templates[template],
+          },
+          schema,
+          budget,
+        ),
+      );
+      confirmed = answer.items.map(({ quote, sentence, excluded }) => {
+        const position = locate(text, quote, sentence);
+        return {
+          quote,
+          excluded,
+          start: position.ambiguous ? -1 : position.start,
+        };
+      });
+      missing = answer.missing;
+    }
+  } catch (e) {
+    error = e instanceof AnalysisError ? e.code : "bad_output";
+    confirmed = [];
+    missing = [];
+  }
+  const u = budget.usage;
+  return {
+    method,
+    ms: Date.now() - start,
+    error,
+    ...score(ref, confirmed, missing),
+    release,
+    cost: credits(u, config.name, config.model),
+    calls: u.calls,
+    tokens: u.tokens,
+    input: u.input,
+    output: u.output,
+    cached: u.cached,
+  };
+}
+it.runIf(process.env.EVALUATE === "development")(
+  "compares methods on 12 public development cases",
+  async () => {
+    const config = provider();
+    if (!config)
+      throw Error("Set a model and server credentials before running.");
+    const rows: (Awaited<ReturnType<typeof run>> & { id: number })[] = [];
+    for (const [i, ref] of development.entries()) {
+      // Rotate method order to distribute cold starts across the three methods.
+      for (let j = 0; j < methods.length; j++) {
+        const row = {
+          id: i + 1,
+          ...(await run(ref, methods[(i + j) % methods.length])),
+        };
+        rows.push(row);
+        console.log("BR_ROW " + JSON.stringify(row));
+        if (row.error === "not_configured" || row.error === "rate_limited")
+          throw Error("Provider rejected evaluation. No further calls.");
       }
     }
+    const results = methods.map((method) => ({
+      method,
+      ...summary(rows.filter((r) => r.method === method)),
+    }));
+    for (const result of results)
+      console.log("BR_RESULT " + JSON.stringify(result));
     writeFileSync(
-      "results-" + split + ".json",
-      JSON.stringify(results, null, 2),
+      "results-development-v2.json",
+      JSON.stringify(
+        {
+          provider: config.name,
+          model: config.model,
+          rows,
+          anchorComparison: results,
+          releaseChecks: rows
+            .filter((r) => r.method === "briefready")
+            .map((r) => ({ id: r.id, error: r.error, ...r.release })),
+        },
+        null,
+        2,
+      ),
     );
-    for (const method of ["simple", "evidence", "briefready"]) {
-      const rows = results.filter((r) => r.method === method);
-      for (const metric of ["confirmed", "missing"] as const) {
-        const truth = metric === "confirmed" ? "firm" : "absent";
-        const hits = rows.reduce(
-          (n, r) => n + r[metric].filter((k) => r[truth].includes(k)).length,
-          0,
-        );
-        const predicted = rows.flatMap((r) => r[metric]).length,
-          expected = rows.flatMap((r) => r[truth]).length;
-        console.log({
-          method,
-          metric,
-          precision: predicted ? hits / predicted : null,
-          recall: expected ? hits / expected : null,
-        });
-      }
-    }
   },
   1800000,
 );
