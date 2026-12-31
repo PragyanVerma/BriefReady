@@ -57,6 +57,11 @@ export function cover(
       offer("other", s, true);
       continue;
     }
+    const currentSite = s.match(
+      /\bnew (?:web)?site(?= (?:only )?(?:needs?|must|should)\b)/i,
+    )?.[0];
+    if (website && currentSite && history.test(s))
+      offer("type", currentSite, true);
     const count = s.match(pageCount)?.[0];
     if (count && website) {
       hadCount = true;
@@ -83,6 +88,11 @@ export function cover(
       )
         row.quote = s;
       const q = row.quote.replace(/[.!]$/, "");
+      if (
+        !website &&
+        /^(?:A[0-9]|square|portrait|landscape|vertical|horizontal)\b/i.test(q)
+      )
+        row.key = "deliverables";
       if (/\b(?:deadline|due|by)\s+\d{1,2}\/\d{1,2}/i.test(q))
         row.key = "deadline";
       if (/\b(?:must|should) be able to sign in\b/i.test(q)) row.key = action;
@@ -145,6 +155,10 @@ export function cover(
       !/\b(?:last|previous|until|ago)\b/i.test(s)
     )
       offer("deadline", relative, true);
+    const dependency = s.match(
+      /\bwithin (?:\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten) (?:days?|weeks?|months?) (?:of|from|after) .+$/i,
+    )?.[0];
+    if (dependency) offer("deadline", dependency, true);
     const by = s.match(/\bby (\d{1,2} [A-Za-z]+(?: \d{4})?)\b/i)?.[1];
     if (by && !/\b(?:workshop|event)\b/i.test(s)) offer("deadline", by, true);
     if (
@@ -206,13 +220,7 @@ export function cover(
         )
       )
         continue;
-      if (
-        !role.test(q) &&
-        /already have/i.test(prior) &&
-        !rows.some((r) => here(r) && r.quote === prior)
-      )
-        offer(key, q, true);
-      else if (pronoun && /\b(?:don['’]t|do not) have\b/i.test(prior))
+      if (pronoun && /\b(?:don['’]t|do not) have\b/i.test(prior))
         offer(key, q, true);
       else if (pronoun && image && /\b(?:share|send)\b/i.test(q)) {
         for (const r of rows.filter(here))

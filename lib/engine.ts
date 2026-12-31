@@ -91,6 +91,14 @@ export function detect(text: string): Template {
       polarity(line, word) === "positive" ? word : "",
     ),
   );
+  if (
+    active.some((s) =>
+      /\b(?:but|however)[, ]+(?:the |our )?new (?:web)?site (?:only )?(?:needs?|must|should)\b/i.test(
+        s,
+      ),
+    )
+  )
+    return "Website";
   const updated = [...active]
     .reverse()
     .find(
@@ -264,6 +272,13 @@ export function verify(text: string, proposals: Proposal[]) {
       continue;
 
     if (history.test(clause(c, quote)) && p.verdict !== "uncertain") continue;
+    if (
+      /\b(?:previous|old|last|earlier|former)\b.*\b(?:cost|spent|paid|charged|launched)\b/i.test(
+        clause(c, quote),
+      ) &&
+      ["deadline", "budget"].includes(key)
+    )
+      continue;
     let reason = "";
     if (unsupported(c))
       reason = "Part of this statement uses language we cannot verify.";
@@ -304,11 +319,13 @@ export function verify(text: string, proposals: Proposal[]) {
       )
     )
       reason = "Which earlier requirement should we remove?";
+    if (key === "deadline" && /\b(?:quickly|asap|soon|urgently)\b/i.test(quote))
+      reason = "Urgency stated, but no exact delivery date.";
     if (!reason && /^\d+$/.test(quote) && changeCue.test(c) && key !== "pages")
       reason = "Which quantity does the change refer to?";
     if (
       !reason &&
-      /\b(?:may|maybe|perhaps|might|consider|if|unless|could)\b/i.test(c) &&
+      /\b(?:maybe|perhaps|might|consider|if|unless|could)\b/i.test(c) &&
       changeCue.test(c)
     )
       reason = "The change is tentative.";
@@ -359,10 +376,30 @@ export function verify(text: string, proposals: Proposal[]) {
       (x) => x.end <= current.start && x.key === current.key,
     );
     const old = prior.at(-1);
+    if (current.key === "pages" && /^\d+$/.test(current.quote) && old) {
+      const intervening = text.slice(old.end, current.start);
+      if (
+        /\b\d+\s+(?!pages?\b)(?:[\w-]+)/i.test(intervening) ||
+        items.some(
+          (i) =>
+            i.start > old.end &&
+            i.end < current.start &&
+            i.key !== "pages" &&
+            /\d/.test(i.quote),
+        )
+      ) {
+        current.status = "Unclear";
+        current.reason = "Several quantities precede this change.";
+        current.question = "Which quantity should change?";
+        continue;
+      }
+    }
     if (!old) continue;
     const bridge = text.slice(old.end, current.start);
     const pair = text.slice(old.start, current.end);
-    const correction = changeCue.test(line) || changeCue.test(bridge);
+    const correction =
+      changeCue.test(line) ||
+      changeCue.test(bridge.split(/[.!?;]/).at(-1) ?? "");
     const direct =
       /\b(?:replace|change)\b/i.test(line) &&
       /^\s+(?:with|to)\s+$/i.test(bridge);
@@ -373,7 +410,9 @@ export function verify(text: string, proposals: Proposal[]) {
       direct ||
       reverse ||
       sameSubject ||
-      (current.key === "type" && prior.length === 1) ||
+      (current.key === "type" &&
+        prior.length === 1 &&
+        !/\b(?:also|another|additional)\b/i.test(line)) ||
       (prior.length === 1 &&
         /^(?:instead|on second thought|correction|updated requirement)\b/i.test(
           line,

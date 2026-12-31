@@ -95,21 +95,29 @@ export function createDraft(text: string, result: Result): Draft {
       text:
         section === "Deliverables"
           ? taskText(text, items, items[i])
-          : f.decision === "type" && /^site$/i.test(f.quote)
-            ? "Website"
-            : f.decision === "images" &&
-                /\b(?:take|edit|supply|provide) them\b/i.test(f.quote) &&
-                /\b(?:photos|pictures|images)\b/i.test(
-                  text.slice(0, f.span.start),
-                )
-              ? f.quote.replace(
-                  /\bthem\b/i,
-                  text
-                    .slice(0, f.span.start)
-                    .match(/\b(?:product )?(?:photos|pictures|images)\b/gi)!
-                    .at(-1)!,
-                )
-              : f.quote,
+          : f.decision === "text" &&
+              /^(?:written )?(?:descriptions|copy|text)$/i.test(f.quote) &&
+              /\bwe already have\b[^.!?]*\band\s*$/i.test(
+                text.slice(0, f.span.start),
+              )
+            ? "We already have " + f.quote
+            : f.decision === "type" && /^site$/i.test(f.quote)
+              ? "Website"
+              : f.decision === "images" &&
+                  /\b(?:take|edit|supply|provide|share|send) them\b/i.test(
+                    f.quote,
+                  ) &&
+                  /\b(?:photos|pictures|images)\b/i.test(
+                    text.slice(0, f.span.start),
+                  )
+                ? f.quote.replace(
+                    /\bthem\b/i,
+                    text
+                      .slice(0, f.span.start)
+                      .match(/\b(?:product )?(?:photos|pictures|images)\b/gi)!
+                      .at(-1)!,
+                  )
+                : f.quote,
       findingIds: [f.id],
     };
   });

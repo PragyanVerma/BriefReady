@@ -283,3 +283,67 @@ it("warns on conflicting manually added quantities without losing the edits", as
   expect(lib.formatBrief(doc)).toContain("8 pages [Added by you]");
   expect(lib.formatBrief(doc)).toMatch(/check.*page count/i);
 });
+it("keeps a current project from a contrast with history", () => {
+  const r = trial(
+    "Our previous website had quizzes, but the new website needs event search.",
+    [["features", "event search"]],
+  );
+  expect(r.result.template).toBe("Website");
+  expect(
+    r.items.some((i) => i.key === "type" && i.quote === "new website"),
+  ).toBe(true);
+});
+it("keeps ownership in the output even for pronouns", () => {
+  const r = trial(
+    "Make a website. We have about 25 portraits and photos and I will share them via email.",
+    [
+      ["type", "website"],
+      ["other", "I will share them via email"],
+    ],
+  );
+  expect(r.copy).toMatch(/share (?:the )?photos/i);
+});
+it("does not detach a bare correction from two possible quantities", () => {
+  const r = trial(
+    "Make a 3-page website with 4 illustrations. Actually make it 8.",
+    [
+      ["type", "3-page website"],
+      ["features", "4 illustrations"],
+      ["pages", "8"],
+    ],
+  );
+  expect(r.items.some((i) => i.replaces)).toBe(false);
+  expect(r.items.find((i) => i.quote === "8")?.status).toBe("Unclear");
+});
+it("leaves no stale count active if extraction omitted the prior subject", () => {
+  const r = trial("9-page site for a gallery. Actually make that 11.", [
+    ["type", "11"],
+  ]);
+  expect(r.copy).toMatch(/Website/);
+  expect(r.copy).toMatch(/11 pages/);
+  expect(r.copy).not.toMatch(/9-page/);
+});
+it("does not turn a dependent timeline into two competing deadlines", () => {
+  const r = trial(
+    "We need a website. Launch by 15 November 2027. Delivery is within two weeks of receiving the copy.",
+    [
+      ["type", "website"],
+      ["deadline", "15 November 2027"],
+      ["deadline", "two weeks"],
+    ],
+  );
+  expect(r.items.find((i) => i.status === "Unclear")?.quote).toContain(
+    "receiving the copy",
+  );
+});
+it("does not infer a functionality exclusion from avoiding developer help", () => {
+  const r = trial(
+    "Build a site. I need to change prices and upload photos without asking a developer.",
+    [
+      ["type", "site"],
+      ["features", "upload photos"],
+      ["features", "without asking a developer"],
+    ],
+  );
+  expect(r.items.some((i) => i.status === "Excluded")).toBe(false);
+});
