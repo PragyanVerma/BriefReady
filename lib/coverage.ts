@@ -4,6 +4,8 @@ import { history, clause } from "./scope";
 type Row = { key: Key; quote: string; sentence?: string };
 export const numberWord = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)`;
 export const pageCount = new RegExp("\\b" + numberWord + "[ -]pages?\\b", "i");
+export const eventPurpose =
+  /\b(?:opening|launch|anniversary|ceremony|fundraiser|conference|festival|fair|exhibition)$/i;
 export const changeCue =
   /\b(?:actually|instead|scratch that|changed my mind|correction|on second thought|make that|make it|sorry,? i meant|updated requirement|replace|change .{1,55} to|increase (?:it )?to|reduce (?:it )?to|rather than|no longer need|finali[sz]e)\b/i;
 const assets = /\b(?:photos?|photographs?|pictures?|images?|logos?|footage)\b/i;
@@ -62,6 +64,15 @@ export function cover(
     )?.[0];
     if (website && currentSite && history.test(s))
       offer("type", currentSite, true);
+    const heading = s.match(
+      /^(?:an? )?((?:e-commerce )?website|online store|landing page|mobile app(?:lication)?|brochure|poster|logo|video)(?: for [^,:;!?]+)?$/i,
+    );
+    if (
+      heading &&
+      !rows.some((r) => here(r) && r.key === "type") &&
+      !/\b(?:might|maybe|or|if|instead|previous)\b/i.test(s)
+    )
+      offer("type", s, true);
     const count = s.match(pageCount)?.[0];
     if (count && website) {
       hadCount = true;
@@ -88,6 +99,21 @@ export function cover(
       )
         row.quote = s;
       const q = row.quote.replace(/[.!]$/, "");
+      if (
+        website &&
+        /^(?:a |an )?(?:blog|forum|search|shopping cart|booking system|newsletter signup)$/i.test(
+          q,
+        ) &&
+        ["pages", "other", "deliverables"].includes(row.key)
+      )
+        row.key = "features";
+      if (
+        !website &&
+        row.key === "other" &&
+        eventPurpose.test(q) &&
+        /\bfor\s/i.test(s)
+      )
+        row.key = "audience";
       if (
         !website &&
         /^(?:A[0-9]|square|portrait|landscape|vertical|horizontal)\b/i.test(q)

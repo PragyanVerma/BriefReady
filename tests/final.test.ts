@@ -347,3 +347,47 @@ it("does not infer a functionality exclusion from avoiding developer help", () =
   );
   expect(r.items.some((i) => i.status === "Excluded")).toBe(false);
 });
+it("does not mark a requested publishing feature missing when extracted with page names", () => {
+  const r = trial("Build a website with a team page and a blog.", [
+    ["type", "website"],
+    ["pages", "team page"],
+    ["pages", "blog"],
+  ]);
+  expect(r.items.find((i) => i.key === "features")?.quote).toBe("a blog");
+  expect(r.questions).toMatch(/additional features/i);
+});
+it("asks for the audience when a launch purpose was supplied", () => {
+  const r = trial("Produce a film for our product launch.", [
+    ["type", "film"],
+    ["other", "product launch"],
+  ]);
+  expect(r.result.decisions.find((i) => i.key === "audience")?.status).toBe(
+    "Unclear",
+  );
+  expect(r.copy).toContain("Target audience");
+});
+it("keeps the product from a standalone project heading under type", () => {
+  const r = trial("Online store for our shoes. No customer login.", [
+    ["other", "Online store for our shoes"],
+  ]);
+  expect(r.result.decisions[0].status).toBe("Confirmed");
+  expect(r.copy).not.toContain("What would you like us to create?");
+});
+it("keeps the event and changing subject readable outside the chat", () => {
+  const r = trial(
+    "Build a website where visitors can read the schedule. The schedule changes every day, so Ana must be able to update it herself. Our conference is on 20 April and we need it live a week before it.",
+    [
+      ["type", "website"],
+      ["features", "read the schedule"],
+      ["features", "Ana must be able to update it herself"],
+      ["deadline", "a week before it"],
+    ],
+  );
+  expect(r.copy).toMatch(
+    /a week before (?:the )?conference (?:is )?on 20 April/i,
+  );
+  expect(r.copy).toMatch(/update the schedule herself/i);
+  expect(r.result.decisions.find((i) => i.key === "audience")?.status).toBe(
+    "Unclear",
+  );
+});

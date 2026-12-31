@@ -8,6 +8,9 @@ import { pageCount } from "../lib/coverage";
 const roles: Record<string, string[]> = {
   site: ["type"],
   website: ["type"],
+  "Online store": ["type"],
+  "landing page": ["type"],
+  "menu card": ["type"],
   video: ["type"],
   "About page": ["pages"],
   blog: ["features", "pages"],
@@ -129,6 +132,8 @@ export function inspectRelease(ref: Example, a: Result, copy: string) {
     sameText &&
     !contradiction &&
     !wrongRole &&
+    !missing.extra &&
+    !missing.miss &&
     !extra &&
     !confirmed.miss &&
     (!corrected || !!corrections) &&

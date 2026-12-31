@@ -68,3 +68,11 @@ it("rejects an incorrect span, an invented deadline and stale scope even in edit
   expect(r.quotes).toEqual([0, 1]);
   expect(r.exportOK).toBe(false);
 });
+it("rejects a compound product filed as background and a missing decision", () => {
+  const { ref, a, copy } = fixture(5, [
+    ["other", "Online store for my sarees"],
+  ]);
+  const score = inspectRelease(ref, a, copy);
+  expect(score.confirmed.hit).toBe(1);
+  expect(score.exportOK).toBe(false);
+});

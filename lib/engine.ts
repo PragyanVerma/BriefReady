@@ -1,3 +1,4 @@
+import { eventPurpose } from "./coverage";
 import { pageCount, changeCue } from "./coverage";
 import { clause, negative, polarity, history } from "./scope";
 import { safeQuestion } from "./text";
@@ -618,12 +619,28 @@ export function summarize(text: string, template: Template, items: Item[]) {
             context(text, i.start, i.end),
           ),
         );
+      const purposeOnly =
+        key === "audience" &&
+        !mobile &&
+        (rows.length
+          ? rows.every(
+              (i) => i.status === "Confirmed" && eventPurpose.test(i.quote),
+            )
+          : items.some(
+              (i) =>
+                i.key === "features" &&
+                i.status === "Confirmed" &&
+                /\bwhere (?:people|visitors|users|members|customers) can [^.!?]*$/i.test(
+                  text.slice(0, i.start),
+                ),
+            ));
       const needPlatform = mobile && key === "deliverables" && !platform;
       if (
         rows.length &&
         !uncertain.length &&
         !partial &&
         !needPlatform &&
+        !purposeOnly &&
         !(mobile && key === "audience" && (!business || !target))
       )
         return [];
@@ -711,8 +728,9 @@ export function summarize(text: string, template: Template, items: Item[]) {
             key === "features" && partial && rows.length && !uncertain.length
               ? "Additional functionality"
               : label,
-          gaps:
-            mobile && key === "deliverables"
+          gaps: purposeOnly
+            ? ["Target audience"]
+            : mobile && key === "deliverables"
               ? [
                   ...(!rows.length ? ["Core features"] : []),
                   ...(needPlatform ? ["Target platform"] : []),
@@ -735,6 +753,14 @@ export function summarize(text: string, template: Template, items: Item[]) {
           question:
             cost?.question ??
             deadlineQuestion ??
+            (purposeOnly ? "Who should this reach?" : undefined) ??
+            (key === "deliverables" &&
+            partial &&
+            rows.length &&
+            !uncertain.length &&
+            !mobile
+              ? "Are any additional deliverables or formats required?"
+              : undefined) ??
             (uncertain.includes(withdrawal!)
               ? withdrawal?.question
               : undefined) ??
@@ -771,7 +797,8 @@ export function summarize(text: string, template: Template, items: Item[]) {
                     : "What does your business do and which customers should the app serve?"
                 : (uncertain[0]?.question ?? standard)),
           missing:
-            !rows.length || (key === "pages" && partial && !uncertain.length),
+            (!rows.length && !purposeOnly) ||
+            (key === "pages" && partial && !uncertain.length),
           incomplete: partial && rows.length > 0 && !uncertain.length,
         },
       ];
@@ -807,6 +834,14 @@ export function taskText(text: string, items: Item[], i: Item) {
     /^(?:\d+|\w+)$/.test(i.quote)
   )
     return i.quote + " pages";
+  if (i.key === "features" && /\b(?:edit|update|change) it\b/i.test(i.quote)) {
+    const subject = text
+      .slice(0, i.start)
+      .match(
+        /(?:^|[.!?]\s+)the ([\w-]+(?: [\w-]+)?) changes (?:every |each )?[\w-]+,? so (?:my |our )?(?:[\w-]+ )?$/i,
+      )?.[1];
+    if (subject) return i.quote.replace(/\bit\b/i, "the " + subject);
+  }
   if (!/^only for /i.test(i.quote)) return i.quote;
   const previous = items.find(
     (r) =>

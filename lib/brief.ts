@@ -84,6 +84,29 @@ export function questionText(result: Result) {
     .map((q, i) => i + 1 + ". " + q.text)
     .join("\n");
 }
+// Supply the explicit event in a handoff without inferring a calendar date.
+function deadlineText(text: string, f: Finding) {
+  if (!/\b(?:before|after) it$/i.test(f.quote)) return f.quote;
+  const sentence =
+    text
+      .slice(0, f.span.start)
+      .split(/[.!?\n]/)
+      .at(-1) ?? "";
+  const matches = [
+    ...sentence.matchAll(
+      /\b(workshop|meeting|conference|concert|event|ceremony|festival) (?:is )?on (\d{1,2} [a-z]+(?: \d{4})?)\b/gi,
+    ),
+  ];
+  if (
+    matches.length !== 1 ||
+    /\b(?:not|or|changed|cancelled|might|may be|if|previous)\b/i.test(sentence)
+  )
+    return f.quote;
+  return f.quote.replace(
+    /it$/i,
+    "the " + matches[0][1] + " on " + matches[0][2],
+  );
+}
 export function createDraft(text: string, result: Result): Draft {
   const items = toItems(result);
   const lines = result.findings.map((f, i): BriefLine => {
@@ -95,29 +118,31 @@ export function createDraft(text: string, result: Result): Draft {
       text:
         section === "Deliverables"
           ? taskText(text, items, items[i])
-          : f.decision === "text" &&
-              /^(?:written )?(?:descriptions|copy|text)$/i.test(f.quote) &&
-              /\bwe already have\b[^.!?]*\band\s*$/i.test(
-                text.slice(0, f.span.start),
-              )
-            ? "We already have " + f.quote
-            : f.decision === "type" && /^site$/i.test(f.quote)
-              ? "Website"
-              : f.decision === "images" &&
-                  /\b(?:take|edit|supply|provide|share|send) them\b/i.test(
-                    f.quote,
-                  ) &&
-                  /\b(?:photos|pictures|images)\b/i.test(
-                    text.slice(0, f.span.start),
-                  )
-                ? f.quote.replace(
-                    /\bthem\b/i,
-                    text
-                      .slice(0, f.span.start)
-                      .match(/\b(?:product )?(?:photos|pictures|images)\b/gi)!
-                      .at(-1)!,
-                  )
-                : f.quote,
+          : f.decision === "deadline" && section === "Details"
+            ? deadlineText(text, f)
+            : f.decision === "text" &&
+                /^(?:written )?(?:descriptions|copy|text)$/i.test(f.quote) &&
+                /\bwe already have\b[^.!?]*\band\s*$/i.test(
+                  text.slice(0, f.span.start),
+                )
+              ? "We already have " + f.quote
+              : f.decision === "type" && /^site$/i.test(f.quote)
+                ? "Website"
+                : f.decision === "images" &&
+                    /\b(?:take|edit|supply|provide|share|send) them\b/i.test(
+                      f.quote,
+                    ) &&
+                    /\b(?:photos|pictures|images)\b/i.test(
+                      text.slice(0, f.span.start),
+                    )
+                  ? f.quote.replace(
+                      /\bthem\b/i,
+                      text
+                        .slice(0, f.span.start)
+                        .match(/\b(?:product )?(?:photos|pictures|images)\b/gi)!
+                        .at(-1)!,
+                    )
+                  : f.quote,
       findingIds: [f.id],
     };
   });
