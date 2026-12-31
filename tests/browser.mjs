@@ -92,9 +92,30 @@ try {
           },
         });
       });
-    await btn(
-      process.env.CHECK_AI === "1" ? "Analyse request" : "Keyword help",
-    );
+    if (process.env.CHECK_AI === "1") {
+      const input = page.locator("#message");
+      const before = await input.inputValue();
+      await page.route(
+        "**/api/analyze",
+        (r) =>
+          r.fulfill({
+            status: 504,
+            json: {
+              ok: false,
+              error: { code: "timeout", message: "Timed out. Please retry." },
+            },
+          }),
+        { times: 1 },
+      );
+      await btn("Analyse request");
+      await page.getByRole("alert").filter({ hasText: "Timed out" }).waitFor();
+      assert.equal(await input.inputValue(), before);
+      assert.equal(await page.locator(".finding").count(), 0);
+      assert(
+        await page.getByRole("button", { name: "Keyword help" }).isEnabled(),
+      );
+      await btn("Retry");
+    } else await btn("Keyword help");
     await page.getByText("Original request").waitFor();
     if (process.env.CHECK_AI === "1") {
       await page.getByText(/Checked by AI and our rules/).waitFor();

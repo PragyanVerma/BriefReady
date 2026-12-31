@@ -7,6 +7,7 @@ export type Example = {
   template: Template;
   facts: Fact[];
   missing: Key[];
+  correction?: { anchor: string; previous: string; active: string; key: Key };
 };
 // References are fixed before scoring and never sent to the model.
 // Each anchor is the smallest distinctive excerpt needed for that fact.
@@ -16,13 +17,14 @@ function example(
   positive: string[],
   missing: Key[],
   negative: string[] = [],
+  correction?: Example["correction"],
 ): Example {
   const facts = [...positive, ...negative].map((anchor) => ({
     anchor,
     start: text.indexOf(anchor),
     excluded: negative.includes(anchor),
   }));
-  return { text, template, facts, missing };
+  return { text, template, facts, missing, correction };
 }
 export const development = [
   example(
@@ -91,6 +93,8 @@ export const development = [
     "Website",
     ["site", "clinic", "7", "40,000", "About page", "blog"],
     ["pages", "approval", "text", "images", "audience", "hosting"],
+    [],
+    { anchor: "7", previous: "5 page", active: "7 pages", key: "pages" },
   ),
   example(
     messages[6],

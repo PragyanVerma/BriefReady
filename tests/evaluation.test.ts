@@ -1,3 +1,5 @@
+import { inspectRelease } from "./semantic";
+import { formatBrief, createDraft } from "../lib/brief";
 import { writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { z } from "zod";
@@ -37,6 +39,7 @@ async function run(ref: Example, method: Method) {
   const start = Date.now(),
     budget = reviewBudget();
   budget.retries = 0;
+  let release: ReturnType<typeof inspectRelease> | undefined;
   let confirmed: Prediction[] = [],
     missing: string[] = [],
     error: string | null = null;
@@ -46,6 +49,11 @@ async function run(ref: Example, method: Method) {
     if (method === "briefready") {
       const { items, rejected } = await review(text, template, budget);
       const result = assemble(text, template, items, rejected, "ai");
+      release = inspectRelease(
+        ref,
+        result,
+        formatBrief(createDraft(text, result)),
+      );
       confirmed = result.findings
         .filter((f) => f.status === "Confirmed")
         .map((f) => ({
@@ -91,6 +99,7 @@ async function run(ref: Example, method: Method) {
     ms: Date.now() - start,
     error,
     ...score(ref, confirmed, missing),
+    release,
     cost: credits(u, config.name, config.model),
     calls: u.calls,
     tokens: u.tokens,
@@ -126,9 +135,17 @@ it.runIf(process.env.EVALUATE === "development")(
     for (const result of results)
       console.log("BR_RESULT " + JSON.stringify(result));
     writeFileSync(
-      "results-development.json",
+      "results-development-v2.json",
       JSON.stringify(
-        { provider: config.name, model: config.model, rows, results },
+        {
+          provider: config.name,
+          model: config.model,
+          rows,
+          anchorComparison: results,
+          releaseChecks: rows
+            .filter((r) => r.method === "briefready")
+            .map((r) => ({ id: r.id, error: r.error, ...r.release })),
+        },
         null,
         2,
       ),
