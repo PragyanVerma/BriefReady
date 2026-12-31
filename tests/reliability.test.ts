@@ -153,3 +153,16 @@ it("does not split a qualified alternative into two commitments", async () => {
   expect(items).toHaveLength(1);
   expect(items[0].status).toBe("Unclear");
 });
+it("asks the context checker to distinguish existing assets from prohibited work", async () => {
+  const text =
+    "We already have all images and written descriptions. Build a website.";
+  audited([{ key: "type", quote: "website" }]);
+  const r = await review(text, "Website");
+  const body = JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body));
+  expect(body.messages[0].content).toMatch(/existing assets.*explicit/i);
+  expect(
+    r.items
+      .filter((i) => i.key === "images" || i.key === "text")
+      .map((i) => i.status),
+  ).toEqual(["Confirmed", "Confirmed"]);
+});

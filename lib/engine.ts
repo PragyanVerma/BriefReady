@@ -759,6 +759,18 @@ export function summarize(text: string, template: Template, items: Item[]) {
           question:
             cost?.question ??
             deadlineQuestion ??
+            (key === "type" &&
+            !rows.length &&
+            items.some(
+              (i) =>
+                i.status === "Confirmed" &&
+                i.key === "deliverables" &&
+                /^(?:please )?(?:update|revise|change|keep|preserve)\b/i.test(
+                  i.quote,
+                ),
+            )
+              ? "Are the listed changes the full scope, or should anything else change?"
+              : undefined) ??
             (purposeOnly ? "Who should this reach?" : undefined) ??
             (key === "deliverables" &&
             partial &&

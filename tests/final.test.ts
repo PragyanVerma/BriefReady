@@ -430,3 +430,11 @@ it("keeps the capability of a transactional website visible", () => {
   ).toBe(true);
   expect(r.questions).toMatch(/additional features/i);
 });
+it("asks about scope instead of new creation for edits to an existing item", () => {
+  const r = trial("Update the prices on our rate card. Keep the same layout.", [
+    ["deliverables", "Update the prices on our rate card"],
+    ["deliverables", "Keep the same layout"],
+  ]);
+  expect(r.questions).toMatch(/changes/i);
+  expect(r.questions).not.toMatch(/create/i);
+});
