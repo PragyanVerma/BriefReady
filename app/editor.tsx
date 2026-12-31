@@ -9,6 +9,7 @@ import {
   attribution,
   newLine,
   gaps,
+  warnings,
 } from "../lib/brief";
 import type { BriefLine } from "../lib/contract";
 
@@ -39,6 +40,11 @@ export function Editor({
           <h2>Brief &amp; checklist</h2>
           {copyBrief}
         </div>
+        {warnings(doc).map((w) => (
+          <p key={w} role="status">
+            {w}
+          </p>
+        ))}
         {sections.map((section) => {
           const rows = doc.lines.filter((l) => l.section === section);
           return (

@@ -17,6 +17,18 @@ export const history =
   /\b(?:old|prior|previous|former)\b.*\b(?:had|was|used|did|supported|included)\b/i;
 export function polarity(sentence: string, quote: string) {
   const group = clause(sentence, quote);
+  if (
+    /\bno longer (?:need|want|require)\b/i.test(group) &&
+    !doubtScope.test(group)
+  )
+    return "negative";
+  if (
+    /without (?:contacting|asking|help from|relying on)/i.test(group) &&
+    /\b(?:change|upload|update|edit|manage)\b/i.test(quote) &&
+    !negative.test(group.split(/without/i)[0])
+  )
+    return "positive";
+
   if (doubtScope.test(group)) return "unknown";
   const begin = group.indexOf(quote),
     end = begin + quote.length;

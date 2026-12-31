@@ -1,0 +1,285 @@
+import { expect, it } from "vitest";
+import { messages } from "./messages";
+import { verify, detect, type Key, type Proposal } from "../lib/engine";
+import { reconcile } from "../lib/evidence";
+import { assemble } from "../lib/result";
+import { createDraft, formatBrief, editLine } from "../lib/brief";
+function trial(
+  text: string,
+  rows: [Key, string][],
+  verdict: Proposal["verdict"] = "explicit",
+) {
+  const template = detect(text);
+  const candidates = reconcile(
+    text,
+    template,
+    rows.map(([key, quote]) => ({ key, quote })),
+  );
+  const items = verify(
+    text,
+    candidates.map((c) => ({ ...c, verdict })),
+  );
+  const result = assemble(text, template, items, [], "ai");
+  const doc = createDraft(text, result);
+  return {
+    result,
+    doc,
+    items,
+    copy: formatBrief(doc),
+    questions: doc.questions,
+  };
+}
+it("reproduces the grouped clinic extraction all the way to clipboard", () => {
+  const r = trial(messages[5], [
+    ["type", "5 page site"],
+    ["other", "Dr. Rao’s clinic"],
+    ["pages", "Actually make that 7"],
+    ["budget", "Rs. 40,000"],
+    ["features", "About page"],
+    ["features", "blog"],
+  ]);
+  expect(r.copy).not.toMatch(/5 page|Actually make/i);
+  expect(r.copy).toMatch(/7 pages/i);
+  expect(r.copy).toMatch(/40,000/);
+  expect(r.items.find((x) => x.replaces)?.replaces?.quote).toMatch(/5 page/);
+  expect(
+    r.items.some((x) => x.key === "pages" && x.quote === "About page"),
+  ).toBe(true);
+});
+it("leaves a budget intact when a page count changes", () => {
+  const r = trial(
+    "Create a four-page website for ₹80,000. Instead make it nine pages.",
+    [
+      ["type", "four-page website"],
+      ["budget", "₹80,000"],
+      ["features", "nine pages"],
+    ],
+  );
+  expect(r.copy).not.toContain("four-page");
+  expect(r.copy).toMatch(/nine pages/i);
+  expect(r.copy).toContain("₹80,000");
+});
+it("recovers secondary commitments before audit", () => {
+  const r = trial(
+    "We need a website ASAP. Our manager will send photographs. I will provide the copy. Launch before our conference begins.",
+    [["type", "website"]],
+  );
+  expect(
+    r.items.filter((x) => x.key === "deadline" && x.status === "Unclear"),
+  ).toHaveLength(2);
+  expect(r.questions).toMatch(/conference/);
+  expect(r.copy).toContain("manager will send");
+  expect(r.copy).toContain("provide the copy");
+  expect(r.copy).not.toMatch(/☐ .*provide|☐ .*send/);
+  expect(
+    trial("Our manager will send photographs.", [], "uncertain").items.some(
+      (x) => x.status === "Confirmed",
+    ),
+  ).toBe(false);
+});
+it("keeps conditional thresholds out of unconditional scope", () => {
+  const r = trial(
+    "We need a catalogue. Add search only if we stay below $900.",
+    [
+      ["deliverables", "catalogue"],
+      ["deliverables", "search"],
+      ["budget", "$900"],
+    ],
+  );
+  expect(r.copy).not.toMatch(/☐ .*search/i);
+  expect(r.items.find((x) => x.key === "budget")?.status).toBe("Unclear");
+});
+it("separates a specific requested change from an uncertain reference", () => {
+  const r = trial(
+    "Update our brochure. Same as before but with revised prices.",
+    [
+      ["type", "brochure"],
+      ["other", "Same as before but with revised prices"],
+    ],
+  );
+  expect(r.copy).toMatch(/☐ .*revised prices/);
+});
+it("resolves pronouns without losing the original evidence", () => {
+  const r = trial(messages[6], [
+    ["type", "Online store"],
+    ["other", "you will have to take them"],
+    ["features", "WhatsApp button"],
+  ]);
+  expect(r.result.decisions.find((d) => d.key === "images")?.status).toBe(
+    "Confirmed",
+  );
+  expect(r.copy).toMatch(/product photos/);
+  expect(r.copy).toContain("If the budget allows");
+});
+it("distinguishes a dependency from a fixed date", () => {
+  const r = trial(
+    "Build a website. Within two weeks of receiving the content.",
+    [
+      ["type", "website"],
+      ["deadline", "Within two weeks of receiving the content"],
+    ],
+  );
+  expect(r.items.find((x) => x.key === "deadline")?.status).toBe("Unclear");
+  expect(r.questions).toMatch(/receiv|content/);
+});
+it("does not confirm a change that is merely proposed", () => {
+  const r = trial("Four pages. Maybe change it to eight pages.", [
+    ["pages", "Four pages"],
+    ["pages", "eight pages"],
+  ]);
+  expect(r.items.some((x) => x.replaces)).toBe(false);
+  expect(r.items.at(-1)?.status).toBe("Unclear");
+});
+it("does not treat a correction as the final active value when it is ambiguous", () => {
+  const r = trial("Print 50 cards and 50 flyers. Actually make it 75.", [
+    ["deliverables", "50 cards"],
+    ["deliverables", "50 flyers"],
+    ["deliverables", "75"],
+  ]);
+  expect(r.copy).not.toMatch(/☐ 75/);
+});
+it.each([
+  [
+    "Build a website. Replace search with filters.",
+    "features",
+    "search",
+    "filters",
+  ],
+  [
+    "Make a poster. Change 20 copies to 30 copies.",
+    "deliverables",
+    "20 copies",
+    "30 copies",
+  ],
+  [
+    "We need a website. On second thought, a mobile app instead.",
+    "type",
+    "website",
+    "mobile app",
+  ],
+  [
+    "We provide the text. Correction: you provide the text.",
+    "responsibilities",
+    "We provide the text",
+    "you provide the text",
+  ],
+  ["Budget $500. Sorry, I meant $800.", "budget", "$500", "$800"],
+  [
+    "Launch by 12 April. Updated requirement: 18 April.",
+    "deadline",
+    "12 April",
+    "18 April",
+  ],
+] as const)("links scoped replacements: %s", (text, key, old, next) => {
+  const r = trial(text, [
+    [key, old],
+    [key, next],
+  ]);
+  expect(r.items.find((i) => i.quote === next)?.replaces?.quote).toBe(old);
+  expect(r.items.some((i) => i.quote === old)).toBe(false);
+});
+it.each([
+  [
+    "Build a website. My designer will send the logo, I will provide product pictures and you need to write the website content.",
+    [
+      "designer will send",
+      "provide product pictures",
+      "write the website content",
+    ],
+  ],
+  [
+    "My website needs photos. The client will send photographs, but the freelancer must edit them.",
+    ["client will send", "freelancer must edit"],
+  ],
+  [
+    "We already have all product photos and written descriptions. You only need to build the website.",
+    ["product photos", "written descriptions"],
+  ],
+  [
+    "Build a website. I should be able to change prices and upload photos without contacting the developer.",
+    ["change prices", "upload photos"],
+  ],
+] as const)("keeps each owner and editing action: %s", (s, parts) => {
+  const r = trial(s, [["type", "website"]]);
+  for (const part of parts)
+    expect(
+      r.items.some((i) => i.status === "Confirmed" && i.quote.includes(part)),
+    ).toBe(true);
+  expect(r.copy).not.toMatch(/☐ .*will (?:send|provide)|☐ .*already have/);
+});
+it("uses the correction target and keeps old counts off the checklist", () => {
+  const r = trial(
+    "Initially we planned 10 pages. Make it 8 instead. Actually, let's finalize 6 pages. No customer login, but our staff should be able to sign in.",
+    [
+      ["pages", "10 pages"],
+      ["pages", "8"],
+      ["pages", "6 pages"],
+      ["features", "No customer login"],
+      ["features", "our staff should be able to sign in"],
+    ],
+  );
+  expect(r.copy).toMatch(/☐ 6 pages/);
+  expect(r.copy).not.toMatch(/10 pages|☐ 8/);
+});
+it("asks for a specific date choice even if the auditor noticed uncertainty", () => {
+  const r = trial(
+    "Create a website. Launch by 8 May 2027. It must be ready by 14 May 2027.",
+    [
+      ["type", "website"],
+      ["deadline", "8 May 2027"],
+      ["deadline", "14 May 2027"],
+    ],
+    "uncertain",
+  );
+  expect(r.result.questions.some((q) => /8 May.*14 May/.test(q.text))).toBe(
+    true,
+  );
+});
+it("recognises a withdrawn feature", () => {
+  const r = trial(
+    "Build a website. Include a gallery. We no longer need a gallery.",
+    [
+      ["type", "website"],
+      ["features", "Include a gallery"],
+      ["features", "We no longer need a gallery"],
+    ],
+  );
+  expect(r.copy).not.toMatch(/☐ .*gallery/);
+  expect(r.copy).toMatch(/NOT INCLUDED/);
+});
+it("asks for a correction target instead of assuming another independent task was dropped", () => {
+  const r = trial(
+    "A website with a directory and a map. Ignore the earlier requirement.",
+    [
+      ["type", "website"],
+      ["features", "directory"],
+      ["features", "map"],
+    ],
+  );
+  expect(r.questions).toMatch(/remov|drop|ignore|withdraw/i);
+});
+it("distinguishes a conditional price threshold even if extracted without the condition", () => {
+  const r = trial(
+    "Create a brochure. Add a poster only if the total stays under ₹30,000.",
+    [
+      ["type", "brochure"],
+      ["deliverables", "poster"],
+      ["budget", "₹30,000"],
+    ],
+  );
+  expect(r.copy).toContain("only if");
+  expect(r.copy).not.toContain("☐ poster");
+});
+it("warns on conflicting manually added quantities without losing the edits", async () => {
+  const r = trial("Build a 12-page website.", [["type", "12-page website"]]);
+  const lib = await import("../lib/brief");
+  const doc = {
+    ...r.doc,
+    lines: [
+      ...r.doc.lines,
+      { ...lib.newLine("new", "Deliverables"), text: "8 pages" },
+    ],
+  };
+  expect(lib.formatBrief(doc)).toContain("8 pages [Added by you]");
+  expect(lib.formatBrief(doc)).toMatch(/check.*page count/i);
+});

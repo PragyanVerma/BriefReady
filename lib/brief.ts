@@ -1,3 +1,4 @@
+import { pageCount } from "./coverage";
 import type { AnalyzeResponse, BriefLine, Finding } from "./contract";
 import { fields, taskText } from "./engine";
 import { toItems } from "./result";
@@ -92,7 +93,23 @@ export function createDraft(text: string, result: Result): Draft {
       source: "client",
       quote: f.quote,
       text:
-        section === "Deliverables" ? taskText(text, items, items[i]) : f.quote,
+        section === "Deliverables"
+          ? taskText(text, items, items[i])
+          : f.decision === "type" && /^site$/i.test(f.quote)
+            ? "Website"
+            : f.decision === "images" &&
+                /\b(?:take|edit|supply|provide) them\b/i.test(f.quote) &&
+                /\b(?:photos|pictures|images)\b/i.test(
+                  text.slice(0, f.span.start),
+                )
+              ? f.quote.replace(
+                  /\bthem\b/i,
+                  text
+                    .slice(0, f.span.start)
+                    .match(/\b(?:product )?(?:photos|pictures|images)\b/gi)!
+                    .at(-1)!,
+                )
+              : f.quote,
       findingIds: [f.id],
     };
   });
@@ -117,8 +134,52 @@ export function gaps(result: Result) {
       ];
     });
 }
+// Reviewer decisions stay intact. Warn in the same string used by clipboard,
+// download and print, without rewriting anything the reviewer has entered.
+export function warnings(doc: Draft) {
+  const active = doc.lines.filter(
+    (l) => l.section === "Details" || l.section === "Deliverables",
+  );
+  if (
+    !active.some((l) => l.edited || l.source === "user" || doc.originals[l.id])
+  )
+    return [];
+  const out: string[] = [];
+  const counts = new Set(
+    active
+      .map((l) => l.text.match(pageCount)?.[0].split(/[ -]/)[0].toLowerCase())
+      .filter(Boolean),
+  );
+  if (counts.size > 1) out.push("Check the page counts before sharing.");
+  const names = active.map((l) => l.text.toLowerCase().trim()).filter(Boolean);
+  if (new Set(names).size < names.length)
+    out.push("Check duplicate lines before sharing.");
+  const excluded = doc.lines
+    .filter((l) => l.section === "Not included")
+    .map((l) =>
+      l.text
+        .toLowerCase()
+        .replace(/^(?:no|exclude|skip|without) /, "")
+        .replace(/ needed$/, "")
+        .trim(),
+    );
+  if (names.some((q) => excluded.some((e) => e && q.includes(e))))
+    out.push("Check whether a task is also excluded.");
+  if (
+    active.some(
+      (l) =>
+        l.edited &&
+        doc.result.findings.some(
+          (f) =>
+            f.id === l.id && f.replaces && l.text.includes(f.replaces.quote),
+        ),
+    )
+  )
+    out.push("Check the edit against the superseded wording.");
+  return out;
+}
 export function formatBrief(doc: Draft) {
-  const parts = ["PROJECT BRIEF"];
+  const parts = ["PROJECT BRIEF", ...warnings(doc)];
   for (const section of sections) {
     const rows = doc.lines
       .filter((l) => l.section === section && l.text.trim())

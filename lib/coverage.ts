@@ -1,0 +1,226 @@
+import type { Key, Template } from "./engine";
+import { sentences } from "./text";
+import { history, clause } from "./scope";
+type Row = { key: Key; quote: string; sentence?: string };
+export const numberWord = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)`;
+export const pageCount = new RegExp("\\b" + numberWord + "[ -]pages?\\b", "i");
+export const changeCue =
+  /\b(?:actually|instead|scratch that|changed my mind|correction|on second thought|make that|make it|sorry,? i meant|updated requirement|replace|change .{1,55} to|increase (?:it )?to|reduce (?:it )?to|rather than|no longer need|finali[sz]e)\b/i;
+const assets = /\b(?:photos?|photographs?|pictures?|images?|logos?|footage)\b/i;
+const writing =
+  /\b(?:copy|text|descriptions?|introductions?|content|articles?)\b/i;
+const commitment =
+  /\b(?:will|shall|must|need to|have to|already have|can supply)\b/i;
+const role = /\b(?:we|i|you|my [\w-]+|our [\w-]+|the [\w-]+)\b/i;
+// Propose only contiguous source slices. Every row still goes through the
+// context audit. Don't reassign uncertain repeated occurrences to a new sentence.
+export function cover(
+  text: string,
+  template: Template,
+  original: Row[],
+  unsafe: RegExp,
+) {
+  const rows = original.slice(),
+    website = template === "Website",
+    action = website ? "features" : "deliverables";
+  let hadCount = false;
+  for (const { body } of sentences(text)) {
+    const s = body.replace(/[.!;]+$/, "");
+    if (unsafe.test(body) || body.includes("█")) continue;
+    const here = (r: Row) => r.sentence === body;
+    function offer(key: Key, q?: string, replace = false) {
+      if (
+        !q?.trim() ||
+        !s.includes(q) ||
+        rows.length >= 100 ||
+        history.test(clause(s, q))
+      )
+        return;
+      q = q.trim();
+      if (s.indexOf(q) !== s.lastIndexOf(q)) return;
+      const same = rows.filter(
+        (r) =>
+          here(r) &&
+          (q!.includes(r.quote) || r.quote.replace(/[.!]$/, "").includes(q!)),
+      );
+      if (!replace && same.length) return;
+      if (same.length) {
+        Object.assign(same[0], { key, quote: q });
+        for (const row of same.slice(1)) rows.splice(rows.indexOf(row), 1);
+      } else rows.push({ key, quote: q, sentence: body });
+    }
+    if (
+      /\b(?:ignore|withdraw|cancel|drop) (?:the |our )?(?:earlier|previous|prior) (?:request|requirement|instruction)\b/i.test(
+        s,
+      )
+    ) {
+      offer("other", s, true);
+      continue;
+    }
+    const count = s.match(pageCount)?.[0];
+    if (count && website) {
+      hadCount = true;
+      const product = s.match(
+        new RegExp(pageCount.source + "\\s+((?:web)?site)\\b", "i"),
+      )?.[1];
+      offer("pages", count, true);
+      if (product) offer("type", product, true);
+    } else if (hadCount && changeCue.test(s)) {
+      const value = s.match(
+        new RegExp(
+          "(?:make (?:that|it)|increase (?:it )?to|reduce (?:it )?to|i meant|correction:?)\\s+(" +
+            numberWord +
+            ")(?: instead)?$",
+          "i",
+        ),
+      )?.[1];
+      if (value) offer("pages", value, true);
+    }
+    for (const row of rows.filter(here)) {
+      if (
+        /\b(?:no longer need|no longer want|no longer require)\b/i.test(s) &&
+        !/\b(?:but|and|or)\b/i.test(s)
+      )
+        row.quote = s;
+      const q = row.quote.replace(/[.!]$/, "");
+      if (/\b(?:deadline|due|by)\s+\d{1,2}\/\d{1,2}/i.test(q))
+        row.key = "deadline";
+      if (/\b(?:must|should) be able to sign in\b/i.test(q)) row.key = action;
+      if (
+        website &&
+        /\bpage$/i.test(q) &&
+        !pageCount.test(q) &&
+        !/\blanding page$/i.test(q)
+      )
+        row.key = "pages";
+      if (
+        row.key === "type" &&
+        /^(?:a |an )?(?:modern|clean|sleek|professional|simple) (?:web)?site$/i.test(
+          q,
+        )
+      ) {
+        row.quote = q.split(" ").at(-1)!;
+        offer("style", q.split(" ").at(-2));
+      }
+      if (
+        row.key === "features" &&
+        /^\w+(?: \w+)?$/.test(q) &&
+        s.includes("a " + q) &&
+        !s.includes("a " + q + " for ") &&
+        /\b(?:form|blog)\b/i.test(q)
+      )
+        row.quote = "a " + q;
+      if (
+        /^(?:by )?(?:next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(
+          q,
+        )
+      )
+        row.key = "deadline";
+      if (/^(?:nothing|not too) (?:complex|complicated|fancy|busy)$/i.test(q))
+        row.key = "style";
+      if (
+        /\b(?:new|revised|updated) (?:prices?|rates?|fees?)\b/i.test(q) &&
+        /\bbut (?:with )?/i.test(q)
+      ) {
+        const [reference, update] = q.split(/\s+but (?:with )?/i);
+        row.quote = reference;
+        row.key = "other";
+        offer(action, update, true);
+      }
+    }
+    if (history.test(s) && !/\bbut\b/i.test(s)) continue;
+    for (const m of s.matchAll(
+      /\b(?:quickly|asap|urgently|as soon as possible|soon)\b/gi,
+    ))
+      offer("deadline", m[0], true);
+    const relative = s.match(
+      /\b(?:(?:at least |no later than )?(?:an?|one|two|three|\d+) (?:days?|weeks?|months?) )?(?:before|after) (?!it was\b)[^,.!?;]+$/i,
+    )?.[0];
+    if (
+      relative &&
+      !/\b(?:approve|review|check|sign off)\b/i.test(s) &&
+      /\b(?:live|launch|ready|due|deliver|finish|need|website|deadline|complete|by)\b/i.test(
+        s,
+      ) &&
+      !/\b(?:last|previous|until|ago)\b/i.test(s)
+    )
+      offer("deadline", relative, true);
+    const by = s.match(/\bby (\d{1,2} [A-Za-z]+(?: \d{4})?)\b/i)?.[1];
+    if (by && !/\b(?:workshop|event)\b/i.test(s)) offer("deadline", by, true);
+    if (
+      /\b(?:if|unless)\b/i.test(s) &&
+      /\b(?:below|under|less than|exceeds?|above)\b/i.test(s) &&
+      /[₹€$£]/.test(s)
+    ) {
+      for (const r of rows.filter(here))
+        if (r.key === "budget")
+          r.quote = s.slice(s.search(/\b(?:if|unless)\b/i));
+    }
+    if (/[?]/.test(body)) continue;
+    if (
+      /^(?:we |i )?(?:do not|don['’]t) need\b.*\b(?:hosting|domain)\b.*\balready have\b/i.test(
+        s,
+      )
+    )
+      offer("hosting", s, true);
+    const editing =
+      s.match(
+        /\b(?:[\w-]+ )?(?:must|should|will|need to|needs to) be able to (?:update|edit|change|upload|manage|add|remove|publish)\b.*$/i,
+      )?.[0] ??
+      s.match(
+        /\b(?:i|we) (?:need|want) to (?:update|edit|change|upload|manage|publish)\b.*$/i,
+      )?.[0];
+    if (editing) {
+      const parts = editing.split(
+        /\s+and (?=(?:upload|add|edit|change|manage|update|publish)\b)/i,
+      );
+      for (const q of parts) offer(action, q, true);
+      continue;
+    }
+    const hasAssets = assets.test(s);
+    const sections = s.split(
+      /,\s*(?:but |and )?|\s+but\s+|\s+and\s+(?=(?:i |you |we |my |our |the |written |product |add |keep |upload |update ))/i,
+    );
+    for (const [idx, q] of sections.entries()) {
+      const prior = sections[idx - 1] || "";
+      if (
+        /\b(?:update|change|revise|keep|add)\b/i.test(q) &&
+        /\b(?:prices?|layout|phone number|rates?)\b/i.test(q) &&
+        !/\b(?:if|maybe|could|possibly|unless)\b/i.test(s)
+      ) {
+        offer(action, q, true);
+        continue;
+      }
+      if (!commitment.test(q) && !(idx && /already have/i.test(prior)))
+        continue;
+      if (!role.test(q) && !commitment.test(prior)) continue;
+      const pronoun = /\b(?:them|these|those|it)\b/i.test(q);
+      const image =
+        assets.test(q) || (pronoun && hasAssets && assets.test(prior));
+      const words = writing.test(q) || (pronoun && writing.test(prior));
+      if (!image && !words) continue;
+      const key = website ? (image ? "images" : "text") : "responsibilities";
+      if (
+        !/\b(?:send|share|take|supply|provide|write|edit|create|deliver|prepare|already have|upload|produce|bring|give)\b/i.test(
+          q + " " + prior,
+        )
+      )
+        continue;
+      if (
+        !role.test(q) &&
+        /already have/i.test(prior) &&
+        !rows.some((r) => here(r) && r.quote === prior)
+      )
+        offer(key, q, true);
+      else if (pronoun && /\b(?:don['’]t|do not) have\b/i.test(prior))
+        offer(key, q, true);
+      else if (pronoun && image && /\b(?:share|send)\b/i.test(q)) {
+        for (const r of rows.filter(here))
+          if (assets.test(r.quote) && !r.quote.includes(q))
+            rows.splice(rows.indexOf(r), 1);
+        offer(key, q, true);
+      } else offer(key, q, true);
+    }
+  }
+  return rows;
+}

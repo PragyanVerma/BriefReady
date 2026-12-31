@@ -1,3 +1,4 @@
+import { cover } from "./coverage";
 import { negative, retain, doubtScope, history } from "./scope";
 import { sentences, locate } from "./text";
 import { unsafe, type Key, type Template } from "./engine";
@@ -177,7 +178,7 @@ export function reconcile(text: string, template: Template, rows: Candidate[]) {
       } else if (!overlaps.length) offer(key, q);
     }
   }
-  return valid.filter((r, i) => {
+  return cover(text, template, valid, unsafe).filter((r, i, valid) => {
     if (
       valid.some(
         (p, j) =>

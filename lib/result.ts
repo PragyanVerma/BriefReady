@@ -88,7 +88,13 @@ export function assemble(
     (f) => f.decision === "type" && f.status === "Confirmed",
   );
   const questions: Question[] = open
-    .filter((o) => !unknown || o.key === "type" || o.costConflict)
+    .filter(
+      (o) =>
+        !unknown ||
+        o.key === "type" ||
+        o.costConflict ||
+        (o.key === "deadline" && /Which deadline is final/i.test(o.question)),
+    )
     .map((o, i) => {
       const unclear = ids(o.key, true);
       return {

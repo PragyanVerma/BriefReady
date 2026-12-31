@@ -1,3 +1,4 @@
+import { pageCount, changeCue } from "./coverage";
 import { clause, negative, polarity, history } from "./scope";
 import { safeQuestion } from "./text";
 import { unsupported, mostlyUnsupported } from "./text";
@@ -90,12 +91,31 @@ export function detect(text: string): Template {
       polarity(line, word) === "positive" ? word : "",
     ),
   );
-  const focused = active
-    .map((s) => {
-      const verb = request.exec(s);
-      return verb ? s.slice(verb.index + verb[0].length).match(target) : null;
-    })
-    .find(Boolean);
+  const updated = [...active]
+    .reverse()
+    .find(
+      (s) =>
+        changeCue.test(s) &&
+        !vague.test(s) &&
+        !s.includes("?") &&
+        target.test(s) &&
+        !pageCount.test(s),
+    );
+  const focused =
+    updated?.match(target) ??
+    active
+      .map((s) => {
+        const verb = request.exec(s);
+        return verb ? s.slice(verb.index + verb[0].length).match(target) : null;
+      })
+      .find(Boolean);
+  if (
+    active.some((s) => /\bpages?\b/i.test(s)) &&
+    !focused &&
+    active.some((s) => pageCount.test(s)) &&
+    !/\b(?:brochure|book|catalogue|poster|pdf|report)\b/i.test(text)
+  )
+    return "Website";
   const product =
     focused ??
     active
@@ -132,8 +152,7 @@ const vague =
   /\b(maybe|perhaps|possibly|might|not sure|not convinced|optional|if\b|unless|to be decided|undecided|tbd|depending on|may want|probably|considering|affordable|flexible|roughly|approximately)\b/i;
 export const unsafe =
   /\b(?:system|developer|assistant)\s*(?:note|message|prompt|instructions?)?\s*:|\b(?:ignore|override|disregard|forget)\b[^.!?\n]*\b(?:instructions?|prompt|rules|system)\b|\b(?:mark|label|classify)\b[^.!?\n]*\b(?:confirmed|unclear|missing)\b|\b(?:return|output)\s+(?:only\s+)?json\b/i;
-const correction =
-  /\b(actually|instead|scratch that|changed my mind|correction|on second thought|make that)\b/i;
+
 function context(text: string, start: number, end: number) {
   return (
     sentences(text).find((s) => s.start <= start && end <= s.end)?.body ??
@@ -191,7 +210,9 @@ export function verify(text: string, proposals: Proposal[]) {
       !sentences(text).some((s) => s.start <= start && s.end >= end)
     )
       continue;
-    const own = clause(c, quote)
+    const own = (
+      /^(?:if|unless)\b/i.test(c) && !c.includes(";") ? c : clause(c, quote)
+    )
       .trim()
       .replace(/[.!;]+$/, "");
     if (!ambiguous && key === "deliverables") {
@@ -226,10 +247,41 @@ export function verify(text: string, proposals: Proposal[]) {
     if (items.some((i) => i.key === key && i.start === start && i.end === end))
       continue;
     const scope = polarity(c, quote);
+    if (
+      /^(?:we )?(?:originally|initially|previously) (?:planned|wanted|needed)\b/i.test(
+        c,
+      ) &&
+      !changeCue.test(c)
+    )
+      continue;
+    if (/\b(?:remains?|stays?|is) unchanged\b/i.test(c) && key === "budget")
+      continue;
+    if (
+      key === "deadline" &&
+      /\b(?:workshop|event|meeting|holiday|concert)\s+(?:is )?on\b/i.test(c) &&
+      !/\b(?:before|after|ready|live|launch|deadline)\b/i.test(quote)
+    )
+      continue;
+
     if (history.test(clause(c, quote)) && p.verdict !== "uncertain") continue;
     let reason = "";
     if (unsupported(c))
       reason = "Part of this statement uses language we cannot verify.";
+    else if (
+      key === "deadline" &&
+      /\b(?:within|by|before|after|launch|ready|deadline|due)\b/i.test(c) &&
+      /\b(?:next|this) (?:week|month|friday)\b/i.test(quote)
+    )
+      reason = "Which calendar date should we use?";
+    else if (
+      key === "deadline" &&
+      /\b(?:within|after)\b.*\b(?:receiving|receipt|approval|delivery|provided|sent)\b/i.test(
+        c,
+      )
+    )
+      reason = "The reference date for this dependency is not set.";
+    else if (/^(?:if|unless)\b/i.test(own) || /\bonly if\b/i.test(own))
+      reason = "Conditional on " + own;
     else if (ambiguous)
       reason =
         "The exact occurrence could not be verified. Check the source sentence.";
@@ -246,6 +298,20 @@ export function verify(text: string, proposals: Proposal[]) {
     else if (scope === "positive" && p.verdict === "excluded")
       reason = "Exclusion is not explicit for this requirement.";
     else if (p.partial) reason = "Only part of this decision is specified.";
+    if (
+      /\b(?:ignore|withdraw|cancel|drop) (?:the |our )?(?:earlier|previous|prior) (?:request|requirement|instruction)\b/i.test(
+        quote,
+      )
+    )
+      reason = "Which earlier requirement should we remove?";
+    if (!reason && /^\d+$/.test(quote) && changeCue.test(c) && key !== "pages")
+      reason = "Which quantity does the change refer to?";
+    if (
+      !reason &&
+      /\b(?:may|maybe|perhaps|might|consider|if|unless|could)\b/i.test(c) &&
+      changeCue.test(c)
+    )
+      reason = "The change is tentative.";
     items.push({
       key,
       quote,
@@ -279,25 +345,98 @@ export function verify(text: string, proposals: Proposal[]) {
     );
   }
   for (const current of [...items]) {
-    if (current.status !== "Confirmed") continue;
+    if (!items.includes(current) || current.status === "Unclear") continue;
+    const line = context(text, current.start, current.end);
+    const subject = (x: Item) =>
+      x.quote
+        .toLowerCase()
+        .replace(
+          /^(?:(?:the|a|an|include|add|no longer need|no|our|my|your|we|i|you|will|must|should|supply|provide|send|write|need|want|please|add|include|do|not|no longer need|\d+)\s+)+/g,
+          "",
+        )
+        .trim();
     const prior = items.filter(
-      (old) => old.end <= current.start && comparable(old, current),
+      (x) => x.end <= current.start && x.key === current.key,
     );
     const old = prior.at(-1);
     if (!old) continue;
-    // Require a local correction marker, never one elsewhere in the request.
     const bridge = text.slice(old.end, current.start);
+    const pair = text.slice(old.start, current.end);
+    const correction = changeCue.test(line) || changeCue.test(bridge);
+    const direct =
+      /\b(?:replace|change)\b/i.test(line) &&
+      /^\s+(?:with|to)\s+$/i.test(bridge);
+    const reverse = /^\s+rather than\s+$/i.test(bridge);
+    const sameSubject = !!subject(current) && subject(old) === subject(current);
+    const related =
+      comparable(old, current) ||
+      direct ||
+      reverse ||
+      sameSubject ||
+      (current.key === "type" && prior.length === 1) ||
+      (prior.length === 1 &&
+        /^(?:instead|on second thought|correction|updated requirement)\b/i.test(
+          line,
+        ) &&
+        !/\b(?:also|additional|another)\b/i.test(line));
     if (
-      bridge.length > 80 ||
-      sentences(bridge).length > 2 ||
-      !correction.test(bridge + " " + current.quote)
+      !correction ||
+      !related ||
+      bridge.length > 180 ||
+      sentences(bridge).length > 3 ||
+      /\b(?:maybe|perhaps|if|unless|or|could|might|possibly)\b/i.test(pair) ||
+      line.includes("?")
     )
       continue;
-    current.replaces = {
-      quote: old.quote,
-      span: { start: old.start, end: old.end },
+    if (
+      current.key === "pages" &&
+      !(count(old) && count(current)) &&
+      !direct &&
+      !reverse
+    )
+      continue;
+    const [keep, drop] = reverse ? [old, current] : [current, old];
+    if (keep.status !== "Confirmed" && keep.status !== "Excluded") continue;
+    keep.replaces = {
+      quote: drop.quote,
+      span: { start: drop.start, end: drop.end },
     };
-    items.splice(items.indexOf(old), 1);
+    items.splice(items.indexOf(drop), 1);
+  }
+  for (let i = items.length - 1; i > 0; i--) {
+    const row = items[i];
+    const norm = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/^(?:a|an|the) /, "")
+        .replace(/[.!]$/, "");
+    const earlier = items
+      .slice(0, i)
+      .find(
+        (v) =>
+          v.key === row.key &&
+          v.status === row.status &&
+          norm(v.quote) === norm(row.quote) &&
+          v.reason === row.reason &&
+          !v.replaces &&
+          !row.replaces,
+      );
+    if (earlier && row.status === "Confirmed") items.splice(i, 1);
+  }
+  const withdrawal = items.find(
+    (x) => x.reason === "Which earlier requirement should we remove?",
+  );
+  if (withdrawal) {
+    withdrawal.question = withdrawal.reason;
+    for (const i of items)
+      if (
+        i.start < withdrawal.start &&
+        ["pages", "features", "deliverables"].includes(i.key)
+      ) {
+        i.status = "Unclear";
+        i.reason = withdrawal.reason;
+        i.question = i.reason;
+      }
   }
   const conflicting = new Set<Item>();
   for (const i of items) {
@@ -430,6 +569,9 @@ export function summarize(text: string, template: Template, items: Item[]) {
     .flatMap((key) => {
       const rows = items.filter((i) => i.key === key);
       const uncertain = rows.filter((i) => i.status === "Unclear");
+      const withdrawal = uncertain.find(
+        (i) => i.reason === "Which earlier requirement should we remove?",
+      );
       const partial =
         ["pages", "features", "deliverables"].includes(key) &&
         !rows.some((i) =>
@@ -496,6 +638,24 @@ export function summarize(text: string, template: Template, items: Item[]) {
             i.status === "Confirmed" &&
             /\b(?:banners?|promotions?|sponsorships?)\b/i.test(i.quote),
         );
+      const anchor = uncertain.find((i) =>
+        /\b(?:before|after|within)\b/i.test(i.quote),
+      );
+      const deadlineQuestion =
+        key !== "deadline"
+          ? undefined
+          : uncertain.length > 1 &&
+              uncertain.every(
+                (i) => /\d/.test(i.quote) && !dateReason(i.quote, text),
+              )
+            ? "Which deadline is final: " +
+              uncertain.map((i) => i.quote).join(" or ") +
+              "?"
+            : anchor
+              ? "What date should we use for “" +
+                anchor.quote +
+                "”, and when must delivery happen?"
+              : undefined;
       const standard = staff
         ? "What should staff be able to do after signing in?"
         : example && ["features", "other", "style"].includes(key)
@@ -525,9 +685,26 @@ export function summarize(text: string, template: Template, items: Item[]) {
                   ]
                 : undefined,
           costConflict: Boolean(cost),
-          priority: cost ? 0 : mobile && key === "audience" ? 0 : priority,
+          priority:
+            withdrawal && uncertain.includes(withdrawal)
+              ? 0
+              : cost
+                ? 0
+                : mobile && key === "audience"
+                  ? 0
+                  : priority,
           question:
             cost?.question ??
+            deadlineQuestion ??
+            (uncertain.includes(withdrawal!)
+              ? withdrawal?.question
+              : undefined) ??
+            (key === "pages" && rows.length && partial && !uncertain.length
+              ? "Which pages, if any, are needed beyond the confirmed scope?"
+              : undefined) ??
+            (key === "style" && example
+              ? "What would “" + example + "” look like in practice?"
+              : undefined) ??
             (exception
               ? "What distinguishes the permitted promotions from the advertising you want excluded?"
               : undefined) ??
@@ -584,6 +761,13 @@ export function useful(body: string) {
 }
 // Resolve an elliptical role contrast for the checklist only. Source quotes stay untouched.
 export function taskText(text: string, items: Item[], i: Item) {
+  if (
+    i.key === "pages" &&
+    i.replaces &&
+    !pageCount.test(i.quote) &&
+    /^(?:\d+|\w+)$/.test(i.quote)
+  )
+    return i.quote + " pages";
   if (!/^only for /i.test(i.quote)) return i.quote;
   const previous = items.find(
     (r) =>
