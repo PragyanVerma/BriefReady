@@ -159,7 +159,7 @@ export function cover(
       )
         row.quote = "a " + q;
       if (
-        /^(?:by )?(?:next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(
+        /^(?:(?:(?:we |i )?need (?:it|this) |(?:it )?(?:must be |should be )?(?:due|ready|delivered|finished) )?by )?(?:(?:next|this) )?(?:mon|tues|wednes|thurs|fri|satur|sun)day$/i.test(
           q,
         )
       )

@@ -471,3 +471,11 @@ it("distinguishes missing materials from a request to exclude them", () => {
     "Unclear",
   );
 });
+it("routes a full weekday delivery clause to the deadline decision", () => {
+  const r = trial("We need a poster. Need it by Tuesday.", [
+    ["type", "poster"],
+    ["other", "Need it by Tuesday"],
+  ]);
+  expect(r.items.find((i) => i.key === "deadline")?.status).toBe("Unclear");
+  expect(r.copy).not.toContain("☐ Need it by Tuesday");
+});
