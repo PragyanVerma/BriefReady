@@ -167,6 +167,8 @@ function context(text: string, start: number, end: number) {
     text.slice(start, end)
   );
 }
+const previousVersion =
+  /^(?:the )?same as (?:before|last time|previously|the last one)$/i;
 function doubt(key: Key, quote: string, sentence: string) {
   const own = clause(sentence, quote);
   if (unsafe.test(sentence) || quote.includes("█"))
@@ -180,12 +182,6 @@ function doubt(key: Key, quote: string, sentence: string) {
       ))
   )
     return "The client asked a question without agreeing to this detail.";
-  if (
-    /^(?:the )?same as (?:before|last time|previously|the last one)$/i.test(
-      quote,
-    )
-  )
-    return "The previous version needs a reference.";
   const marker = own.match(vague)?.[0];
   if (marker) return "“" + marker + "” leaves this conditional or undecided.";
   if (
@@ -211,7 +207,22 @@ export function verify(text: string, proposals: Proposal[]) {
     if (
       !quote.trim() ||
       start < 0 ||
-      p.verdict === "irrelevant" ||
+      // The earlier version is not an active deliverable. When a current
+      // change depends on it, keep only an unresolved review note.
+      (p.verdict === "irrelevant" &&
+        !(
+          previousVersion.test(quote) &&
+          /^\s+but\s+/i.test(text.slice(end)) &&
+          proposals.some(
+            (other) =>
+              other.verdict === "explicit" &&
+              other.quote.trim() &&
+              text
+                .slice(end)
+                .split(/[.!?\n]/)[0]
+                .includes(other.quote),
+          )
+        )) ||
       items.some((x) => x.key === key && x.start === start && x.end === end)
     )
       continue;
@@ -304,7 +315,9 @@ export function verify(text: string, proposals: Proposal[]) {
     )
       continue;
     let reason = "";
-    if (unsupported(c))
+    if (previousVersion.test(quote))
+      reason = "The previous version needs a reference.";
+    else if (unsupported(c))
       reason = "Part of this statement uses language we cannot verify.";
     else if (
       key === "deadline" &&

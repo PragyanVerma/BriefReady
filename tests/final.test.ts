@@ -479,3 +479,25 @@ it("routes a full weekday delivery clause to the deadline decision", () => {
   expect(r.items.find((i) => i.key === "deadline")?.status).toBe("Unclear");
   expect(r.copy).not.toContain("☐ Need it by Tuesday");
 });
+it("keeps an audited previous-version dependency open even when dismissed as past history", () => {
+  const text = "Same as before but with new fees.";
+  const candidates = reconcile(text, "General", [
+    { key: "other", quote: "Same as before but with new fees" },
+  ]);
+  const items = verify(
+    text,
+    candidates.map((c) => ({
+      ...c,
+      verdict: c.quote === "new fees" ? "explicit" : "irrelevant",
+    })),
+  );
+  expect(items.map((i) => [i.quote, i.status])).toEqual([
+    ["Same as before", "Unclear"],
+    ["new fees", "Confirmed"],
+  ]);
+  expect(
+    verify("Same as before.", [
+      { key: "other", quote: "Same as before", verdict: "irrelevant" },
+    ]),
+  ).toEqual([]);
+});
