@@ -1,7 +1,7 @@
 import { assemble } from "../../../lib/result";
 import { AnalysisError, fail } from "../../../lib/errors";
 import { detect } from "../../../lib/engine";
-import { provider } from "../../../lib/provider";
+import { provider, reviewBudget } from "../../../lib/provider";
 import { z } from "zod";
 import { review } from "../../../lib/ai";
 export const maxDuration = 60;
@@ -46,26 +46,45 @@ export async function POST(req: Request) {
   limits.set(ip, rate);
   if (++rate.count > 6 || limits.size > 5000 || !allowAttempt(now))
     return fail("rate_limited", 429);
+  const budget = reviewBudget(req.signal);
+  function diagnostics(response: Response) {
+    const u = budget.usage,
+      headers = response.headers;
+    headers.set(
+      "Server-Timing",
+      budget.times
+        .map((ms, i) => (i ? "audit" : "extract") + ";dur=" + ms)
+        .join(", "),
+    );
+    headers.set("X-Brief-Attempts", String(budget.attempts));
+    headers.set("X-Brief-Calls", String(u.calls));
+    if (u.calls && u.priced === u.calls) {
+      headers.set("X-Brief-Input", String(u.input));
+      headers.set("X-Brief-Output", String(u.output));
+      headers.set("X-Brief-Cached", String(u.cached));
+    }
+    if (u.calls && u.calls === u.reported)
+      headers.set("X-Brief-Tokens", String(u.tokens));
+    return response;
+  }
   try {
     const { text, template } = parsed.data;
     const selected = template === "Auto" ? detect(text) : template;
-    const { items, rejected, usage } = await review(text, selected);
-    return Response.json(assemble(text, selected, items, rejected, "ai"), {
-      headers: {
-        "Cache-Control": "no-store",
-        "X-Brief-Calls": String(usage.calls),
-        ...(usage.calls && usage.calls === usage.reported
-          ? { "X-Brief-Tokens": String(usage.tokens) }
-          : {}),
-      },
-    });
+    const { items, rejected } = await review(text, selected, budget);
+    return diagnostics(
+      Response.json(assemble(text, selected, items, rejected, "ai"), {
+        headers: { "Cache-Control": "no-store" },
+      }),
+    );
   } catch (e) {
-    return fail(
-      e instanceof AnalysisError
-        ? e.code
-        : e instanceof Error && e.name === "TimeoutError"
-          ? "timeout"
-          : "bad_output",
+    return diagnostics(
+      fail(
+        e instanceof AnalysisError
+          ? e.code
+          : e instanceof Error && e.name === "TimeoutError"
+            ? "timeout"
+            : "bad_output",
+      ),
     );
   }
 }

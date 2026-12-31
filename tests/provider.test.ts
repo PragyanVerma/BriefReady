@@ -128,3 +128,51 @@ it("preserves the unstructured benchmark path without enabling memory or tools",
     tools: [],
   });
 });
+it("returns stage times and usage without message text or headers", async () => {
+  const chat = (value: unknown) =>
+    Response.json({
+      usage: { prompt_tokens: 201, completion_tokens: 45, total_tokens: 246 },
+      choices: [
+        { finish_reason: "stop", message: { content: JSON.stringify(value) } },
+      ],
+    });
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(chat({ items: [{ key: "type", quote: "logo" }] }))
+    .mockResolvedValueOnce(
+      chat({
+        checks: [{ id: 0, verdict: "explicit", reason: "", partial: false }],
+      }),
+    );
+  vi.stubGlobal("fetch", send);
+  const r = await POST(
+    new Request("https://example.org", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "I need a logo.", template: "General" }),
+    }),
+  );
+  expect(r.headers.get("server-timing")).toMatch(
+    /^extract;dur=\d+, audit;dur=\d+/,
+  );
+  expect(r.headers.get("x-brief-attempts")).toBe("2");
+  expect(r.headers.get("x-brief-input")).toBe("402");
+  expect(r.headers.get("x-brief-output")).toBe("90");
+  expect(JSON.stringify([...r.headers])).not.toMatch(/logo|placeholder|Bearer/);
+});
+it("stops before sending a cancelled request", async () => {
+  const send = vi
+    .fn()
+    .mockRejectedValue(new DOMException("aborted", "AbortError"));
+  vi.stubGlobal("fetch", send);
+  const r = await POST(
+    new Request("https://example.org", {
+      method: "POST",
+      signal: AbortSignal.abort(),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: "A brief", template: "General" }),
+    }),
+  );
+  expect(r.status).toBe(504);
+  expect(send).not.toHaveBeenCalled();
+});
